@@ -18,6 +18,7 @@ test("sla: overdue uses resolution deadline once someone replied", () => {
   assert.equal(isOverdue({ status: "open", first_responded_at: null, first_response_due_at: past, resolution_due_at: future }, now), true);
   assert.equal(isOverdue({ status: "open", first_responded_at: past, first_response_due_at: past, resolution_due_at: future }, now), false);
   assert.equal(isOverdue({ status: "resolved", first_responded_at: null, first_response_due_at: past, resolution_due_at: past }, now), false);
+  assert.equal(isOverdue({ status: "pending", first_responded_at: past, first_response_due_at: past, resolution_due_at: past }, now), false); // on hold: clock paused
   assert.equal(activeDue({ status: "open", first_responded_at: past, first_response_due_at: past, resolution_due_at: future }), future);
   assert.match(slaLabel({ status: "open", first_responded_at: null, first_response_due_at: past, resolution_due_at: future }, now).text, /First response overdue by 1 hour/);
   assert.deepEqual(dueDates("2026-01-10T00:00:00Z", { first_response_minutes: 60, resolution_minutes: 1440 }), {

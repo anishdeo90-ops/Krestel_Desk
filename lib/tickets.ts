@@ -45,7 +45,8 @@ export const activeDue = (t: DueFields) => (t.first_responded_at ? t.resolution_
 
 export function isOverdue(t: DueFields, now = Date.now()) {
   const due = activeDue(t);
-  return isUnresolved(t.status) && !!due && new Date(due).getTime() < now;
+  // On hold: the deadline clock is paused while waiting for the customer (as in Freshdesk).
+  return isUnresolved(t.status) && t.status !== "pending" && !!due && new Date(due).getTime() < now;
 }
 
 export function duration(ms: number): string {
@@ -67,6 +68,7 @@ export function slaLabel(t: DueFields, now = Date.now()): { text: string; overdu
     const label = t.status === "closed" ? "Closed" : "Resolved";
     return { text: t.resolved_at ? `${label} ${ago(t.resolved_at, now)}` : label, overdue: false };
   }
+  if (t.status === "pending") return { text: "On hold, waiting for the customer", overdue: false };
   const due = activeDue(t);
   if (!due) return { text: "No deadline", overdue: false };
   const ms = new Date(due).getTime() - now;

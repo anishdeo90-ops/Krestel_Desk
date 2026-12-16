@@ -28,8 +28,9 @@ export async function ticketQuery(ctx: Ctx, sp: URLSearchParams, { paged }: { pa
   if (view === "unassigned") q = q.neq("status", "pending").is("assignee_id", null);
   if (view === "mine") q = q.eq("assignee_id", ctx.me.id);
   // Same rules as the dashboard (and Freshdesk).
-  if (view === "overdue") q = q.lt("resolution_due_at", now);
-  if (view === "duetoday") q = q.gte("resolution_due_at", new Date(Date.parse(dayEnd) - 86_400_000).toISOString()).lt("resolution_due_at", dayEnd); // whole day, as Freshdesk
+  // On-hold tickets have their deadline clock paused, so they are never overdue or due (as in Freshdesk).
+  if (view === "overdue") q = q.neq("status", "pending").lt("resolution_due_at", now);
+  if (view === "duetoday") q = q.neq("status", "pending").gte("resolution_due_at", new Date(Date.parse(dayEnd) - 86_400_000).toISOString()).lt("resolution_due_at", dayEnd); // whole day, as Freshdesk
 
   // Freshdesk-style filters: every list takes several comma-separated values ("none" = not set).
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

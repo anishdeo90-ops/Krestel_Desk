@@ -24,10 +24,11 @@ export const GET = route(async (req, { db }) => {
 
   const [unresolved, overdue, dueToday, open, pending, unassigned, created, resolved, responded, workload] = await Promise.all([
     base(),
-    // Same rules as Freshdesk's dashboard: overdue/due today go by the resolution time, on-hold included;
+    // Same rules as Freshdesk's dashboard: overdue/due today go by the resolution time; on-hold tickets
+    // have their clock paused, so they are never overdue (checked against Freshdesk's live numbers);
     // unassigned leaves on-hold tickets out.
-    base().lt("resolution_due_at", now),
-    base().gte("resolution_due_at", dayStart.toISOString()).lt("resolution_due_at", dayEnd), // whole day, even once past (as Freshdesk)
+    base().neq("status", "pending").lt("resolution_due_at", now),
+    base().neq("status", "pending").gte("resolution_due_at", dayStart.toISOString()).lt("resolution_due_at", dayEnd), // whole day, even once past (as Freshdesk)
     base().in("status", ["new", "open"]),
     base().eq("status", "pending"),
     base().neq("status", "pending").is("assignee_id", null),
