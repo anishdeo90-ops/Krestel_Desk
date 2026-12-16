@@ -5,7 +5,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { composioExecute } from "@/lib/composio";
 import { createTicket, notify } from "@/lib/ticket-service";
-import { freshdeskRef, orderNumbers, messageBody, splitQuote, quoteDate, quoteSender, cleanBody } from "@/lib/ingest-text";
+import { freshdeskRef, orderNumbers, messageBody, splitQuote, quoteDate, quoteSender, cleanBody, gmailAttachments } from "@/lib/ingest-text";
 
 type GmailMessage = {
   messageId: string;
@@ -92,6 +92,7 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
     if (dupe) continue;
 
     const fullText = messageBody(m);
+    const files = gmailAttachments(m);
     const quote = splitQuote(fullText);
     const bodyText = cleanBody(quote.body);
     const ref = freshdeskRef(fullText);
@@ -151,7 +152,7 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
       await db.from("tickets").update(patch).eq("id", ticket.id);
       await db.from("messages").insert({
         ticket_id: ticket.id, direction: outbound ? "outbound" : "inbound", from_email: from.email, to_email: outbound ? email : (m.to ?? support),
-        body_text: bodyText, gmail_message_id: m.messageId, gmail_thread_id: m.threadId, sent_at: sentAt, created_at: sentAt,
+        body_text: bodyText, gmail_message_id: m.messageId, gmail_thread_id: m.threadId, sent_at: sentAt, created_at: sentAt, attachments: files,
       });
       if (!outbound && !importing) {
         await notify(db, ticket.assignee_id ? [ticket.assignee_id] : "all", {
@@ -166,7 +167,7 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
         status: outbound ? "pending" : "open", direction: outbound ? "outbound" : "inbound",
         external_ref: ref, order_numbers: orders, quiet: importing,
         ...(importing ? { created_at: sentAt } : {}),
-        gmail: { thread_id: m.threadId, message_id: m.messageId, sent_at: sentAt, to: outbound ? email : (m.to ?? support) },
+        gmail: { thread_id: m.threadId, message_id: m.messageId, sent_at: sentAt, to: outbound ? email : (m.to ?? support), attachments: files },
       });
       created++;
     }

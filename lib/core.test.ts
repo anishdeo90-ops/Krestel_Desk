@@ -117,3 +117,13 @@ test("new tickets get the type the team would pick", () => {
   assert.equal(guessType("Collaboration proposal", "sponsor our event"), "Business/Partnership Inquiry");
   assert.equal(guessType("Security alert", "A new sign-in on Windows"), null);
 });
+
+import { gmailAttachments } from "./ingest-text.ts";
+test("email attachments are listed, signature logos are not", () => {
+  const m = { payload: { parts: [
+    { mimeType: "text/plain", body: { data: "aGk" } },
+    { mimeType: "image/jpeg", filename: "damaged.jpg", body: { attachmentId: "A1", size: 2048 }, headers: [{ name: "Content-Disposition", value: "attachment; filename=damaged.jpg" }] },
+    { mimeType: "image/png", filename: "logo.png", body: { attachmentId: "A2", size: 900 }, headers: [{ name: "Content-Disposition", value: "inline" }, { name: "Content-ID", value: "<logo>" }] },
+  ] } };
+  assert.deepEqual(gmailAttachments(m), [{ name: "damaged.jpg", type: "image/jpeg", size: 2048, gmail_attachment_id: "A1" }]);
+});

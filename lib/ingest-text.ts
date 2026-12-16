@@ -4,7 +4,25 @@ import { htmlToText } from "./matcher.ts";
 /** Gmail gives some emails (store/app notifications) only as HTML: show their text, not their code. */
 export const emailText = (raw: string) => (/<(html|body|div|table|td|p|br)\b/i.test(raw) ? htmlToText(raw).text : raw);
 
-type Part = { mimeType?: string; body?: { data?: string }; parts?: Part[] };
+type Part = { mimeType?: string; filename?: string; headers?: { name: string; value: string }[]; body?: { data?: string; attachmentId?: string; size?: number }; parts?: Part[] };
+export type FileRef = { name: string; type: string; size: number; gmail_attachment_id?: string; storage_path?: string };
+
+/** The files attached to a Gmail message (not the logos and signature images inside the HTML). */
+export function gmailAttachments(m: { payload?: Part; attachmentList?: { filename?: string; mimeType?: string; attachmentId?: string; size?: number }[] }): FileRef[] {
+  const out: FileRef[] = [];
+  const walk = (p?: Part) => {
+    if (!p) return;
+    const inline = (p.headers ?? []).some((h) => /^content-disposition$/i.test(h.name) && /^\s*inline/i.test(h.value))
+      && (p.headers ?? []).some((h) => /^content-id$/i.test(h.name));
+    if (p.filename && p.body?.attachmentId && !inline)
+      out.push({ name: p.filename, type: p.mimeType || "application/octet-stream", size: p.body.size ?? 0, gmail_attachment_id: p.body.attachmentId });
+    p.parts?.forEach(walk);
+  };
+  walk(m.payload);
+  if (!out.length) for (const a of m.attachmentList ?? [])
+    if (a.filename && a.attachmentId) out.push({ name: a.filename, type: a.mimeType || "application/octet-stream", size: a.size ?? 0, gmail_attachment_id: a.attachmentId });
+  return out;
+}
 /**
  * The email's own text. Gmail's messageText glues the plain and HTML copies together (so text
  * showed twice); this reads one copy from the MIME parts: HTML converted to text, else plain.

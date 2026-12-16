@@ -268,7 +268,12 @@ function Bubble({ m, who }: { m: Any; who: string }) {
       </div>
       {m.cc ? <div className="small muted">Cc: {m.cc}</div> : null}
       <div className="body">{long && !open ? text.slice(0, 700).trimEnd() + "…" : text}</div>
-      {m.attachments?.length ? <div className="small muted">{m.attachments.map((a: Any) => <span key={a.name} style={{ marginRight: 10 }}>📎 {a.name}</span>)}</div> : null}
+      {m.attachments?.length ? <div className="files">{m.attachments.map((a: Any, i: number) => {
+        const href = `/api/messages/${m.id}/files/${i}`;
+        return /^image\//.test(a.type ?? "")
+          ? <a key={i} href={href} target="_blank" rel="noreferrer" className="file img" title={a.name}><img src={href} alt={a.name} loading="lazy" /><span>{a.name}</span></a>
+          : <a key={i} href={href} target="_blank" rel="noreferrer" className="file" title={a.name}>📎 {a.name}{a.size ? <span className="muted"> · {Math.max(1, Math.round(a.size / 1024))} KB</span> : null}</a>;
+      })}</div> : null}
       {long ? <button className="more" onClick={() => setOpen(!open)}>{open ? "Show less" : "Show full message"}</button> : null}
     </div>
   );

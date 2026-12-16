@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { classifyPriority, dueDates, type Priority } from "@/lib/tickets";
 import { composioExecute, composioUpload } from "@/lib/composio";
 import { guessType } from "@/lib/ticket-type-guess";
+import type { FileRef } from "@/lib/ingest-text";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any, any, any>;
@@ -32,7 +33,7 @@ export type NewTicket = {
   from_email?: string | null;
   /** Required when called with the service-role client (no signed-in user to take it from). */
   org_id?: string | null;
-  gmail?: { thread_id: string; message_id: string; sent_at: string; to?: string | null };
+  gmail?: { thread_id: string; message_id: string; sent_at: string; to?: string | null; attachments?: FileRef[] };
   /** Email import: when it really started (default now), who wrote first, links, and no notifications. */
   created_at?: string;
   direction?: "inbound" | "outbound";
@@ -98,6 +99,7 @@ export async function createTicket(db: Db, t: NewTicket) {
     // Conversations are ordered by created_at: a rebuilt email sits at its own time, before the reply quoting it.
     created_at: (t.recovered && t.gmail?.sent_at) || createdAt.toISOString(),
     recovered: t.recovered ?? false,
+    attachments: t.recovered ? [] : t.gmail?.attachments ?? [],
   });
   await db.from("ticket_events").insert({
     ticket_id: ticket.id,
