@@ -5,7 +5,7 @@ import { PRIORITIES, STATUSES, UNRESOLVED, VIEWS, PER_PAGE } from "@/lib/tickets
 export const TICKET_COLUMNS =
   "id, ticket_number, subject, status, priority, channel, assignee_id, group_id, type_id, created_at, updated_at, " +
   "first_response_due_at, resolution_due_at, first_responded_at, resolved_at, last_customer_msg_at, last_agent_msg_at, gmail_thread_id, external_ref, order_numbers, tags, " +
-  "starred, contacts(id, full_name, email), groups(name), ticket_types(name)";
+  "starred, custom, contacts(id, full_name, email), groups(name), ticket_types(name)";
 
 const iso = (v: string | null, field: string) => {
   if (!v) return null;
@@ -59,6 +59,21 @@ export async function ticketQuery(ctx: Ctx, sp: URLSearchParams, { paged }: { pa
     const from = iso(sp.get(`${col}_gte`), col), to = iso(sp.get(`${col}_lt`), col);
     if (from) q = q.gte(col, from);
     if (to) q = q.lt(col, to);
+  }
+  // Custom fields: cf_<field id>=value (dropdowns take several, comma-separated; text matches part of the value).
+  const cf = [...sp.keys()].filter((k) => k.startsWith("cf_"));
+  if (cf.length) {
+    const { data: defs } = await ctx.db.from("ticket_fields").select("id, kind");
+    for (const k of cf) {
+      const f = (defs ?? []).find((x: { id: string }) => x.id === k.slice(3));
+      const v = (sp.get(k) ?? "").trim();
+      if (!f || !v) continue;
+      const col = `custom->>${f.id}`;
+      if (f.kind === "dropdown") q = q.in(col, v.split(",").map((x) => x.trim()).filter(Boolean));
+      else if (f.kind === "text") q = q.ilike(col, `%${v.replace(/[%_\\]/g, " ")}%`);
+      else if (f.kind === "checkbox") q = v === "true" ? q.eq(col, "true") : q.or(`${col}.is.null,${col}.eq.false`);
+      else q = q.eq(col, v);
+    }
   }
   const since = iso(sp.get("created_after"), "created_after");
   if (since) q = q.gte("created_at", since);

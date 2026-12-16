@@ -46,7 +46,7 @@ export default function Tickets() {
   const go = (patch: Record<string, string | number | null>) => router.push(`/tickets${qs({ ...params, page: null, ...patch })}`);
   useTitle(<><span className="t">{VIEWS[view]}</span>{d.data ? <span className="count">{total}</span> : null}</>, [view, total, !!d.data]);
 
-  const nFilters = FILTER_KEYS.filter((k) => k !== "view" && params[k]).length + (view !== "unresolved" ? 1 : 0);
+  const nFilters = FILTER_KEYS.filter((k) => k !== "view" && params[k]).length + Object.keys(params).filter((k) => k.startsWith("cf_") && params[k]).length + (view !== "unresolved" ? 1 : 0);
   const setT = (id: string, patch: Record<string, unknown>) => act(() => api("PATCH", `/api/tickets/${id}`, patch), "Ticket updated");
   const bulk = async (action: string, value?: string | null) => {
     if (action === "delete" && !confirm(`Delete ${plural(selected.size, "ticket")}? This can't be undone.`)) return;
@@ -142,6 +142,10 @@ export default function Tickets() {
         <Multi name="type" label="Types" any="Any" value={params.type} options={[["none", "No type"], ...(l?.types ?? []).map((x) => [x.id, x.name] as [string, string])]} />
         <Multi name="channel" label="Sources" any="Any" value={params.channel} options={(l?.channels ?? []).map((x) => [x, cap(x)] as [string, string])} />
         <Multi name="tag" label="Tags" any="Any" value={params.tag} options={(tagList.data?.tags ?? []).map((x) => [x, x] as [string, string])} />
+        {(l?.fields ?? []).map((f) => f.kind === "dropdown"
+          ? <Multi key={f.id} name={`cf_${f.id}`} label={f.label} any="Any" value={params[`cf_${f.id}`]} options={f.options.map((o) => [o, o] as [string, string])} />
+          : f.kind === "checkbox" ? <label key={f.id} className="field">{f.label}<select name={`cf_${f.id}`} defaultValue={params[`cf_${f.id}`] ?? ""}><option value="">Any</option><option value="true">Yes</option><option value="false">No</option></select></label>
+          : <label key={f.id} className="field">{f.label}<input name={`cf_${f.id}`} type={f.kind === "number" ? "number" : f.kind === "date" ? "date" : "text"} defaultValue={params[`cf_${f.id}`] ?? ""} placeholder={f.kind === "text" ? "Contains…" : ""} /></label>)}
         <Multi name="company" label="Companies" any="Any" value={params.company} options={(companies.data?.rows ?? []).map((x) => [x.id, x.name] as [string, string])} />
         {params.contact ? <p className="small muted">Showing one contact&apos;s tickets. Reset to clear.</p> : null}
         <button className="btn primary" style={{ justifyContent: "center", position: "sticky", bottom: 0 }}>Apply</button>

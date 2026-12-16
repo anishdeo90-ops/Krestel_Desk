@@ -6,3 +6,4 @@ ngrok.yml
 backups/
 tsconfig.tsbuildinfo
 logs/
+set-password.mjs

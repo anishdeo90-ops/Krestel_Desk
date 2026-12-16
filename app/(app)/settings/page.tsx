@@ -130,6 +130,8 @@ export default function Settings() {
 
       <CannedCard />
 
+      <FieldsCard />
+
       <div className="card pad">
         <h3>SLA policies</h3><p className="small muted" style={{ margin: "4px 0 10px" }}>How fast each priority must get a first reply and be resolved, in hours. New tickets and priority changes use these.</p>
         <div className="tablewrap"><table>
@@ -186,6 +188,40 @@ function CannedCard() {
           <div><button className="btn sm primary"><Icon name="plus" />Add</button></div>
         </form>
       </div>}
+    </div>
+  );
+}
+
+/** Custom ticket fields: each organization adds its own (shown on tickets and in the filters). */
+function FieldsCard() {
+  const { lookups: l, act, reloadLookups } = useUI();
+  const admin = l?.me.role === "admin";
+  const [kind, setKind] = useState("text");
+  const save = (fn: () => Promise<unknown>, ok: string) => act(fn, ok).then((r) => { if (r) reloadLookups(); return r; });
+  const KINDS: Record<string, string> = { text: "Text", dropdown: "Dropdown", number: "Number", date: "Date", checkbox: "Yes / no" };
+  return (
+    <div className="card pad">
+      <h3>Ticket fields</h3>
+      <p className="small muted" style={{ margin: "4px 0 10px" }}>Your own fields on every ticket, such as Employee ID or Department. Each one is also a filter in the ticket list.</p>
+      <div className="stack" style={{ gap: 10 }}>
+        {(l?.fields ?? []).map((f) => (
+          <form key={f.id + f.label + f.options.join()} className="row wrap" style={{ gap: 8, alignItems: "flex-start", borderBottom: "1px solid var(--border)", paddingBottom: 10 }}
+            onSubmit={(e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)); save(() => api("PATCH", `/api/ticket-fields/${f.id}`, d), "Field saved"); }}>
+            <input name="label" defaultValue={f.label} maxLength={60} required disabled={!admin} aria-label="Field name" style={{ maxWidth: 220 }} />
+            <span className="badge b-grey">{KINDS[f.kind]}</span>
+            {f.kind === "dropdown" ? <textarea name="options" defaultValue={f.options.join("\n")} rows={3} disabled={!admin} aria-label="Choices, one per line" style={{ maxWidth: 260 }} /> : null}
+            {admin ? <><button className="btn sm primary">Save</button>
+              <button type="button" className="btn sm ghost" onClick={() => confirm(`Delete the field "${f.label}"? Values already on tickets stay in their history.`) && save(() => api("DELETE", `/api/ticket-fields/${f.id}`), "Field deleted")}><Icon name="trash" /></button></> : null}
+          </form>
+        ))}
+        {!l?.fields.length ? <p className="small muted">No custom fields yet.</p> : null}
+        {admin ? <form className="row wrap" style={{ gap: 8, alignItems: "flex-start" }} onSubmit={async (e) => { e.preventDefault(); const f = e.currentTarget; if (await save(() => api("POST", "/api/ticket-fields", Object.fromEntries(new FormData(f))), "Field added")) { f.reset(); setKind("text"); } }}>
+          <input name="label" placeholder="New field, e.g. Department" maxLength={60} required aria-label="New field name" style={{ maxWidth: 220 }} />
+          <select name="kind" value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: "auto" }} aria-label="Field type">{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          {kind === "dropdown" ? <textarea name="options" rows={3} placeholder={"Choices, one per line\nHR\nAccounts"} required aria-label="Choices" style={{ maxWidth: 260 }} /> : null}
+          <button className="btn sm primary"><Icon name="plus" />Add field</button>
+        </form> : <p className="small muted">Only admins can change ticket fields.</p>}
+      </div>
     </div>
   );
 }

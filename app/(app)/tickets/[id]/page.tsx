@@ -15,7 +15,7 @@ export default function TicketPage() {
   const d = useApi<Any>(`/api/tickets/${id}?v=${version}`);
   const arts = useApi<{ rows: Any[] }>("/api/articles?status=published");
   const [mode, setMode] = useState<"reply" | "note" | "forward">("reply");
-  const [after, setAfter] = useState<string>("pending");
+  const [after, setAfter] = useState<string>(""); // keep status by default, as in Freshdesk
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"conv" | "activity">("conv");
   // Right-hand icon strip (as in Freshdesk): which panel the sidebar shows.
@@ -64,7 +64,7 @@ export default function TicketPage() {
     if (ok && box.current) { box.current.value = ""; setFile(null); setCc(null); setBcc(null); }
   };
   const openComposer = (m: "reply" | "note" | "forward") => {
-    setMode(m); setAfter(m === "reply" ? "pending" : "");
+    setMode(m); setAfter("");
     composer.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     setTimeout(() => (m === "forward" ? fwdTo.current : box.current)?.focus(), 300);
   };
@@ -83,7 +83,9 @@ export default function TicketPage() {
     const who = agentName(l, e.actor_profile_id) ?? (e.event_type === "created" || e.event_type === "reopen" ? "Customer" : "System");
     const show = (field: string, v: unknown) => field === "assignee_id" ? agentName(l, v as string) ?? "Unassigned"
       : field === "group_id" ? l!.groups.find((g) => g.id === v)?.name ?? "None"
-      : field === "type_id" ? l!.types.find((x) => x.id === v)?.name ?? "None" : String(v ?? "—");
+      : field === "type_id" ? l!.types.find((x) => x.id === v)?.name ?? "None"
+      : field === "custom" ? Object.entries((v ?? {}) as Record<string, unknown>).map(([k, x]) => `${l!.fields.find((f) => f.id === k)?.label ?? "field"}: ${x}`).join(", ") || "—"
+      : String(v ?? "—");
     const what = e.event_type === "created" ? `created the ticket via ${e.detail?.via ?? "email"}`
       : e.event_type === "reply" ? `replied${e.detail?.to ? ` to ${e.detail.to}` : ""}`
       : e.event_type === "note" ? "added a private note"
@@ -133,7 +135,7 @@ export default function TicketPage() {
         </div>
         <div className="card" style={{ marginTop: 12 }} ref={composer}>
           <div className="tabs" role="tablist">
-            <button className={`tab ${mode === "reply" ? "on" : ""}`} onClick={() => { setMode("reply"); setAfter("pending"); }} role="tab">Reply</button>
+            <button className={`tab ${mode === "reply" ? "on" : ""}`} onClick={() => { setMode("reply"); setAfter(""); }} role="tab">Reply</button>
             <button className={`tab ${mode === "note" ? "on" : ""}`} onClick={() => { setMode("note"); setAfter(""); }} role="tab">Private note</button>
             <button className={`tab ${mode === "forward" ? "on" : ""}`} onClick={() => { setMode("forward"); setAfter(""); }} role="tab">Forward</button>
           </div>
@@ -171,7 +173,7 @@ export default function TicketPage() {
               <div className="row">
                 <label className="row small muted">then
                   <select style={{ width: "auto" }} value={after} onChange={(e) => setAfter(e.target.value)}>
-                    <option value="">keep status</option>{l.statuses.map((s) => <option key={s} value={s}>set {s}</option>)}</select></label>
+                    <option value="">keep status</option>{l.statuses.map((s) => <option key={s} value={s}>set {s === "pending" ? "on hold" : s}</option>)}</select></label>
                 <button className="btn primary" disabled={busy || (mode === "reply" && !c?.email)} onClick={send}>{busy ? "Sending…" : mode === "note" ? "Add note" : mode === "forward" ? "Forward" : "Send"}</button>
               </div>
             </div>
@@ -193,6 +195,7 @@ export default function TicketPage() {
           <option value="">None</option>{l.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
         <label className="field"><span>Type <span style={{ color: "var(--p-urgent)" }}>*</span></span><select value={t.type_id ?? ""} onChange={(e) => set({ type_id: e.target.value || null })}>
           <option value="" disabled>--</option>{l.types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        {l.fields.map((f) => <CustomField key={f.id + String(t.custom?.[f.id] ?? "")} f={f} value={t.custom?.[f.id]} onSave={(v) => set({ custom: { [f.id]: v } })} />)}
         <div className="small muted">
           First response due {fmtDate(t.first_response_due_at)}<br />Resolution due {fmtDate(t.resolution_due_at)}
           {t.first_responded_at ? <><br />First responded {fmtDate(t.first_responded_at)}</> : null}
@@ -348,3 +351,12 @@ const toBase64 = (f: File) => new Promise<string>((ok, fail) => {
   r.onerror = () => fail(r.error);
   r.readAsDataURL(f);
 });
+
+/** One organization-defined field on the ticket; saves when it changes. */
+function CustomField({ f, value, onSave }: { f: { id: string; label: string; kind: string; options: string[] }; value: unknown; onSave: (v: unknown) => void }) {
+  if (f.kind === "checkbox") return <label className="row small" style={{ gap: 8 }}><input type="checkbox" defaultChecked={value === true} onChange={(e) => onSave(e.target.checked)} />{f.label}</label>;
+  if (f.kind === "dropdown") return <label className="field">{f.label}<select defaultValue={String(value ?? "")} onChange={(e) => onSave(e.target.value || null)}><option value="">--</option>{f.options.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>;
+  const save = (v: string) => { if (v !== String(value ?? "")) onSave(v || null); };
+  return <label className="field">{f.label}<input type={f.kind === "number" ? "number" : f.kind === "date" ? "date" : "text"} defaultValue={String(value ?? "")} maxLength={500}
+    onBlur={(e) => save(e.target.value.trim())} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /></label>;
+}

@@ -126,7 +126,7 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
       const at = quoteDate(quote.header, new Date(ts)) ?? new Date(ts - 60_000);
       const t = await createTicket(db, {
         subject: (m.subject || "(no subject)").replace(/^((re|fw|fwd)\s*:\s*)+/i, ""), body: cleanBody(quote.quoted), contact_id: contact.id, channel: "email",
-        assignee_id: defaultAgent?.id ?? null, from_email: support, org_id: org, status: "pending", direction: "outbound", recovered: true,
+        assignee_id: defaultAgent?.id ?? null, from_email: support, org_id: org, status: "open", direction: "outbound", recovered: true,
         external_ref: ref, order_numbers: orders, quiet: true, created_at: at.toISOString(),
         gmail: { thread_id: m.threadId, message_id: m.messageId, sent_at: at.toISOString(), to: email },
       });
@@ -159,7 +159,7 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
       };
       if (outbound) {
         Object.assign(patch, { last_agent_msg_at: sentAt, ...(ticket.first_responded_at ? {} : { first_responded_at: sentAt }) });
-        if (ticket.status === "new" || ticket.status === "open") patch.status = "pending";
+        if (ticket.status === "new") patch.status = "open"; // a reply keeps the status, as in Freshdesk
       } else {
         patch.last_customer_msg_at = sentAt;
         if (ticket.status === "resolved" || ticket.status === "closed") {
@@ -182,7 +182,7 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
       await createTicket(db, {
         subject: (m.subject || "(no subject)").replace(/^((re|fw|fwd)\s*:\s*)+/i, ""), body: bodyText, contact_id: contact.id, channel: "email",
         assignee_id: defaultAgent?.id ?? null, from_email: from.email, org_id: org,
-        status: outbound ? "pending" : "open", direction: outbound ? "outbound" : "inbound",
+        status: "open", direction: outbound ? "outbound" : "inbound",
         external_ref: ref, order_numbers: orders, quiet: importing,
         ...(importing ? { created_at: sentAt } : {}),
         gmail: { thread_id: m.threadId, message_id: m.messageId, sent_at: sentAt, to: outbound ? email : (m.to ?? support), attachments: files },

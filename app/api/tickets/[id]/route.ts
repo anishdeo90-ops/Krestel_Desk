@@ -1,3 +1,4 @@
+import { fieldValue, type TicketField } from "@/lib/custom-fields";
 import { route, readJson, uuid, oneOf, text, audit, diff, must, HttpError } from "@/lib/api";
 import { TICKET_COLUMNS } from "@/lib/ticket-query";
 import { notify, slaPolicy } from "@/lib/ticket-service";
@@ -24,7 +25,7 @@ export const GET = route<P>(async (_req, { db }, { id }) => {
   return { ticket, contact: contact.data, messages: must(messages), events: must(events), audit: must(auditRows), others: others.data ?? [] };
 });
 
-// PATCH /api/tickets/:id {status?, priority?, assignee_id?, group_id?, type_id?, subject?, tags?, starred?}
+// PATCH /api/tickets/:id {status?, priority?, assignee_id?, group_id?, type_id?, subject?, tags?, starred?, custom?: {fieldId: value}}
 export const PATCH = route<P>(async (req, ctx, { id }) => {
   uuid(id, "Ticket", { required: true });
   const b = await readJson(req);
@@ -35,6 +36,17 @@ export const PATCH = route<P>(async (req, ctx, { id }) => {
   if ("group_id" in b) patch.group_id = uuid(b.group_id, "Group");
   if ("type_id" in b) patch.type_id = uuid(b.type_id, "Type");
   if ("starred" in b) patch.starred = b.starred === true;
+  if (b.custom && typeof b.custom === "object") {
+    const fields = must(await ctx.db.from("ticket_fields").select("id, label, kind, options")) as TicketField[];
+    const next: Record<string, unknown> = { ...((before.custom as Record<string, unknown>) ?? {}) };
+    for (const [fid, v] of Object.entries(b.custom as Record<string, unknown>)) {
+      const f = fields.find((x) => x.id === fid);
+      if (!f) throw new HttpError(400, "Unknown custom field");
+      const val = fieldValue(f, v);
+      if (val === null) delete next[fid]; else next[fid] = val;
+    }
+    patch.custom = next;
+  }
   if ("tags" in b) {
     if (!Array.isArray(b.tags) || b.tags.length > 20) throw new HttpError(400, "Tags must be a list of at most 20");
     patch.tags = [...new Set(b.tags.map((t: unknown) => text(t, "Tag", { required: true, max: 40 })!.trim()).filter(Boolean))];
@@ -55,7 +67,7 @@ export const PATCH = route<P>(async (req, ctx, { id }) => {
 
   const after = must(await ctx.db.from("tickets").update(patch).eq("id", id).select("*").single());
   for (const [field, value] of Object.entries(d.after)) {
-    if (["status", "assignee_id", "priority", "group_id", "type_id", "subject", "tags"].includes(field)) {
+    if (["status", "assignee_id", "priority", "group_id", "type_id", "subject", "tags", "custom"].includes(field)) {
       await ctx.db.from("ticket_events").insert({
         ticket_id: id, actor_profile_id: ctx.me.id,
         event_type: field === "status" ? "status_change" : field === "assignee_id" ? "assignment" : `${field}_change`,

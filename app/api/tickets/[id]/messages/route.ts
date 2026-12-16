@@ -85,7 +85,9 @@ export const POST = route<{ id: string }>(async (req, ctx, { id }) => {
     if (!t.first_responded_at) patch.first_responded_at = now;
     if (!t.gmail_thread_id && sent.threadId) patch.gmail_thread_id = sent.threadId; // customer's answer will thread here
     if (!t.assignee_id) patch.assignee_id = ctx.me.id;
-    Object.assign(patch, statusPatch(t.status, statusAfter ?? "pending", now));
+    // A reply keeps the ticket's status unless the agent picks one (as in Freshdesk: replies leave tickets Open).
+    if (statusAfter && statusAfter !== t.status) Object.assign(patch, statusPatch(t.status, statusAfter, now));
+    else if (t.status === "new") patch.status = "open";
     await ctx.db.from("tickets").update(patch).eq("id", id);
     await ctx.db.from("ticket_events").insert({ ticket_id: id, actor_profile_id: ctx.me.id, event_type: "reply", detail: { message_id: msg.id, to } });
     await audit(ctx, "ticket", id, "reply", { status: t.status }, { message_id: msg.id, to, status: patch.status });

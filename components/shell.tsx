@@ -12,6 +12,7 @@ export type Lookups = {
   agents: { id: string; full_name: string | null; email: string | null; role: string; is_active: boolean }[];
   groups: { id: string; name: string }[];
   types: { id: string; name: string }[];
+  fields: { id: string; label: string; kind: "text" | "dropdown" | "number" | "date" | "checkbox"; options: string[] }[];
   sla: { priority: string; first_response_minutes: number; resolution_minutes: number }[];
   statuses: string[];
   priorities: string[];
