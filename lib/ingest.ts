@@ -99,10 +99,6 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
     const orders = orderNumbers(`${m.subject ?? ""}\n${fullText}`);
     const sentAt = new Date(ts).toISOString();
 
-    let { data: contact } = await db.from("contacts").select("id").eq("org_id", org).eq("email", email).maybeSingle();
-    if (!contact) contact = (await db.from("contacts").insert({ org_id: org, email, full_name: counterpart.name }).select("id").single()).data;
-    if (!contact) continue;
-
     // Same conversation: any message already in this Gmail thread, else the same Freshdesk ticket.
     const { data: inThread } = await db
       .from("messages").select("ticket_id, tickets!inner(org_id)").eq("gmail_thread_id", m.threadId).eq("tickets.org_id", org).limit(1).maybeSingle();
@@ -116,9 +112,31 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
       ticketId = data?.id ?? null;
     }
 
+    const repliesToCustomer = !!(outbound && quote.quoted && quote.header && quoteSender(quote.header) === email);
+    // A new email the team sends from Gmail (not a reply) is not a ticket, as in Freshdesk.
+    // If the person answers, their reply creates the ticket below, starting with this email from the quote.
+    if (!ticketId && outbound && !repliesToCustomer) continue;
+
+    let { data: contact } = await db.from("contacts").select("id").eq("org_id", org).eq("email", email).maybeSingle();
+    if (!contact) contact = (await db.from("contacts").insert({ org_id: org, email, full_name: counterpart.name }).select("id").single()).data;
+    if (!contact) continue;
+
+    // Someone answered a standalone email from the team: the ticket starts with that email (from the quote), then their answer.
+    if (!ticketId && !outbound && quote.quoted && quote.header && quoteSender(quote.header) === support) {
+      const at = quoteDate(quote.header, new Date(ts)) ?? new Date(ts - 60_000);
+      const t = await createTicket(db, {
+        subject: (m.subject || "(no subject)").replace(/^((re|fw|fwd)\s*:\s*)+/i, ""), body: cleanBody(quote.quoted), contact_id: contact.id, channel: "email",
+        assignee_id: defaultAgent?.id ?? null, from_email: support, org_id: org, status: "pending", direction: "outbound", recovered: true,
+        external_ref: ref, order_numbers: orders, quiet: true, created_at: at.toISOString(),
+        gmail: { thread_id: m.threadId, message_id: m.messageId, sent_at: at.toISOString(), to: email },
+      });
+      ticketId = t.id;
+      created++;
+    }
+
     // The team replied to an email Gmail never saw (sent to Freshdesk directly): rebuild that customer
     // email from the quote, so the ticket starts with the customer and the reply follows it.
-    if (!ticketId && outbound && quote.quoted && quote.header && quoteSender(quote.header) === email) {
+    if (!ticketId && repliesToCustomer && quote.quoted && quote.header) {
       const at = quoteDate(quote.header, new Date(ts)) ?? new Date(ts - 60_000);
       const t = await createTicket(db, {
         subject: (m.subject || "(no subject)").replace(/^((re|fw|fwd)\s*:\s*)+/i, ""), body: cleanBody(quote.quoted), contact_id: contact.id, channel: "email",
