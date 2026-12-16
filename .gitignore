@@ -1,0 +1,8 @@
+node_modules
+.next
+.env
+*.log
+ngrok.yml
+backups/
+tsconfig.tsbuildinfo
+logs/

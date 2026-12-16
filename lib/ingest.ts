@@ -1,0 +1,187 @@
+// Gmail -> tickets. Customer emails (inbox) and the team's replies (sent) are threaded onto
+// one ticket per conversation: same Gmail thread, or same Freshdesk ticket number when
+// Freshdesk started a new thread. A customer reply to a resolved ticket reopens it.
+// Runs with the service-role client.
+import { createAdminClient } from "@/lib/supabase/admin";
+import { composioExecute } from "@/lib/composio";
+import { createTicket, notify } from "@/lib/ticket-service";
+import { freshdeskRef, orderNumbers, messageBody, splitQuote, quoteDate, quoteSender, cleanBody } from "@/lib/ingest-text";
+
+type GmailMessage = {
+  messageId: string;
+  threadId: string;
+  subject?: string;
+  sender?: string;
+  to?: string;
+  messageTimestamp?: string;
+  internalDate?: string;
+  messageText?: string;
+  labelIds?: string[];
+  payload?: Parameters<typeof messageBody>[0]["payload"];
+  preview?: { body?: string };
+};
+
+/** "Full Name <email@x.com>" -> { name, email } */
+export function parseSender(raw: string): { name: string; email: string } {
+  const angle = raw.match(/<([^>]+)>/);
+  let email = (angle ? angle[1] : raw).trim().toLowerCase();
+  let name = angle ? raw.slice(0, angle.index).replace(/["']/g, "").trim() : "";
+  if (!email.includes("@")) email = "";
+  if (!name && email) name = email.split("@")[0];
+  return { name, email };
+}
+
+export type IngestResult = { scanned: number; considered: number; created: number; appended: number };
+
+// Only one sync at a time per server process (auto-sync, button and import can overlap).
+let running: Promise<IngestResult> | null = null;
+export function runIngestion(opts: IngestOpts = {}) {
+  running ??= ingest(opts).finally(() => { running = null; });
+  return running;
+}
+
+type IngestOpts = {
+  /** History import: start from this time instead of the checkpoint, keep tickets unassigned and send no notifications. */
+  importSinceMs?: number;
+};
+
+async function ingest(opts: IngestOpts): Promise<IngestResult> {
+  const db = createAdminClient();
+  const support = (process.env.COMPOSIO_GMAIL_ACCOUNT_EMAIL ?? "").toLowerCase();
+  const importing = opts.importSinceMs != null;
+
+  const { data: state } = await db.from("gmail_sync_state").select("last_internal_date, org_id").eq("id", 1).single();
+  const org = state?.org_id as string;
+  if (!org) throw new Error("The inbox isn't linked to an organization");
+  const checkpoint = importing ? opts.importSinceMs! : Number(state?.last_internal_date ?? 0);
+
+  // New email tickets go to the longest-serving active agent, if there is one (not for imported history).
+  const { data: defaultAgent } = importing ? { data: null } : await db
+    .from("profiles").select("id").eq("org_id", org).eq("role", "agent").eq("is_active", true)
+    .order("created_at", { ascending: true }).limit(1).maybeSingle();
+
+  // Inbox (customers) and Sent (the team's replies) since the checkpoint, a minute of overlap
+  // (duplicates are skipped by message id). Promotions and Social tabs are newsletters.
+  // Gmail lists newest first, so every page is read before anything is processed oldest-first.
+  const since = Math.max(0, Math.floor(checkpoint / 1000) - 60);
+  const query = `{in:inbox in:sent} -category:promotions -category:social${since ? ` after:${since}` : ""}`;
+  const messages: GmailMessage[] = [];
+  let pageToken: string | undefined;
+  do {
+    const data = await composioExecute("GMAIL_FETCH_EMAILS", { query, max_results: 50, verbose: true, ...(pageToken ? { page_token: pageToken } : {}) });
+    messages.push(...(data?.messages ?? []));
+    pageToken = data?.nextPageToken || undefined;
+  } while (pageToken && messages.length < 5000); // ponytail: 5000 per run; a longer import needs batching by date
+  const queue = messages
+    .map((m) => ({ m, ts: Date.parse(m.messageTimestamp ?? m.internalDate ?? "") || 0 }))
+    .filter((x) => x.ts > checkpoint)
+    .sort((a, b) => a.ts - b.ts);
+
+  let created = 0, appended = 0, maxTs = checkpoint;
+  for (const { m, ts } of queue) {
+    maxTs = Math.max(maxTs, ts);
+    const from = parseSender(m.sender ?? "");
+    const outbound = from.email === support;
+    // The team's reply goes to the customer; mail from support to support is a Freshdesk alert.
+    const counterpart = outbound ? parseSender((m.to ?? "").split(",")[0]) : from;
+    const email = counterpart.email;
+    if (!email || email === support) continue;
+    if (/(no-?reply|do-?not-?reply|mailer-daemon|notifications?@)/i.test(email)) continue;
+
+    const { data: dupe } = await db.from("messages").select("id").eq("gmail_message_id", m.messageId).limit(1).maybeSingle();
+    if (dupe) continue;
+
+    const fullText = messageBody(m);
+    const quote = splitQuote(fullText);
+    const bodyText = cleanBody(quote.body);
+    const ref = freshdeskRef(fullText);
+    const orders = orderNumbers(`${m.subject ?? ""}\n${fullText}`);
+    const sentAt = new Date(ts).toISOString();
+
+    let { data: contact } = await db.from("contacts").select("id").eq("org_id", org).eq("email", email).maybeSingle();
+    if (!contact) contact = (await db.from("contacts").insert({ org_id: org, email, full_name: counterpart.name }).select("id").single()).data;
+    if (!contact) continue;
+
+    // Same conversation: any message already in this Gmail thread, else the same Freshdesk ticket.
+    const { data: inThread } = await db
+      .from("messages").select("ticket_id, tickets!inner(org_id)").eq("gmail_thread_id", m.threadId).eq("tickets.org_id", org).limit(1).maybeSingle();
+    let ticketId = (inThread?.ticket_id as string) ?? null;
+    if (!ticketId && ref) {
+      const { data } = await db.from("tickets").select("id").eq("org_id", org).eq("external_ref", ref).limit(1).maybeSingle();
+      ticketId = data?.id ?? null;
+    }
+    if (!ticketId) {
+      const { data } = await db.from("tickets").select("id").eq("org_id", org).eq("gmail_thread_id", m.threadId).maybeSingle();
+      ticketId = data?.id ?? null;
+    }
+
+    // The team replied to an email Gmail never saw (sent to Freshdesk directly): rebuild that customer
+    // email from the quote, so the ticket starts with the customer and the reply follows it.
+    if (!ticketId && outbound && quote.quoted && quote.header && quoteSender(quote.header) === email) {
+      const at = quoteDate(quote.header, new Date(ts)) ?? new Date(ts - 60_000);
+      const t = await createTicket(db, {
+        subject: (m.subject || "(no subject)").replace(/^((re|fw|fwd)\s*:\s*)+/i, ""), body: cleanBody(quote.quoted), contact_id: contact.id, channel: "email",
+        assignee_id: defaultAgent?.id ?? null, from_email: email, org_id: org, status: "open", recovered: true,
+        external_ref: ref, order_numbers: orders, quiet: importing, ...(importing ? { created_at: at.toISOString() } : {}),
+        gmail: { thread_id: m.threadId, message_id: m.messageId, sent_at: at.toISOString(), to: support },
+      });
+      ticketId = t.id;
+      created++;
+    }
+
+    if (ticketId) {
+      const { data: ticket } = await db
+        .from("tickets").select("id, ticket_number, status, assignee_id, first_responded_at, external_ref, order_numbers").eq("id", ticketId).single();
+      if (!ticket) continue;
+      const patch: Record<string, unknown> = {
+        gmail_last_message_id: m.messageId,
+        order_numbers: [...new Set([...(ticket.order_numbers ?? []), ...orders])],
+        ...(ticket.external_ref || !ref ? {} : { external_ref: ref }),
+      };
+      if (outbound) {
+        Object.assign(patch, { last_agent_msg_at: sentAt, ...(ticket.first_responded_at ? {} : { first_responded_at: sentAt }) });
+        if (ticket.status === "new" || ticket.status === "open") patch.status = "pending";
+      } else {
+        patch.last_customer_msg_at = sentAt;
+        if (ticket.status === "resolved" || ticket.status === "closed") {
+          Object.assign(patch, { status: "open", reopened_at: sentAt, resolved_at: null, closed_at: null });
+          await db.from("ticket_events").insert({ ticket_id: ticket.id, event_type: "reopen", detail: { reason: "customer_reply" }, created_at: sentAt });
+        } else if (ticket.status === "pending") patch.status = "open";
+      }
+      await db.from("tickets").update(patch).eq("id", ticket.id);
+      await db.from("messages").insert({
+        ticket_id: ticket.id, direction: outbound ? "outbound" : "inbound", from_email: from.email, to_email: outbound ? email : (m.to ?? support),
+        body_text: bodyText, gmail_message_id: m.messageId, gmail_thread_id: m.threadId, sent_at: sentAt, created_at: sentAt,
+      });
+      if (!outbound && !importing) {
+        await notify(db, ticket.assignee_id ? [ticket.assignee_id] : "all", {
+          ticket_id: ticket.id, type: "customer_reply", title: `Customer replied on #${ticket.ticket_number}`, body: m.subject ?? null,
+        }, null, org);
+      }
+      appended++;
+    } else {
+      await createTicket(db, {
+        subject: (m.subject || "(no subject)").replace(/^((re|fw|fwd)\s*:\s*)+/i, ""), body: bodyText, contact_id: contact.id, channel: "email",
+        assignee_id: defaultAgent?.id ?? null, from_email: from.email, org_id: org,
+        status: outbound ? "pending" : "open", direction: outbound ? "outbound" : "inbound",
+        external_ref: ref, order_numbers: orders, quiet: importing,
+        ...(importing ? { created_at: sentAt } : {}),
+        gmail: { thread_id: m.threadId, message_id: m.messageId, sent_at: sentAt, to: outbound ? email : (m.to ?? support) },
+      });
+      created++;
+    }
+  }
+
+  // Never move the checkpoint backwards (an import starts earlier than it).
+  await db.from("gmail_sync_state")
+    .update({ last_internal_date: Math.max(maxTs, Number(state?.last_internal_date ?? 0)), last_synced_at: new Date().toISOString() }).eq("id", 1);
+
+  // Flag SLA breaches on tickets still waiting.
+  const now = new Date().toISOString();
+  await db.from("tickets").update({ is_first_response_breached: true })
+    .in("status", ["new", "open", "pending"]).is("first_responded_at", null).lt("first_response_due_at", now).eq("is_first_response_breached", false);
+  await db.from("tickets").update({ is_resolution_breached: true })
+    .in("status", ["new", "open", "pending"]).is("resolved_at", null).lt("resolution_due_at", now).eq("is_resolution_breached", false);
+
+  return { scanned: messages.length, considered: queue.length, created, appended };
+}

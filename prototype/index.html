@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kestrel Desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317694a'/%3E%3Cpath d='M8 21l8-11 8 11-8-4z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f3f5f7;--surface:#fff;--surface-2:#f7f9fa;--border:#e3e7ec;--border-input:#cbd3dc;
+  --text:#1f2a37;--muted:#5b6675;--faint:#8a94a1;
+  --accent:#17694a;--accent-hover:#11523a;--accent-soft:#e7f3ed;--on-accent:#fff;
+  --danger:#b4322a;--danger-soft:#fdecea;--warning:#9a5b0c;--warning-soft:#fdf3e3;--success:#1b7f50;--success-soft:#e6f5ed;
+  --note:#fff8e1;--info:#3762c4;
+  --p-low:#2f9e62;--p-medium:#3762c4;--p-high:#d9822b;--p-urgent:#c0352b;
+  --r:8px;--r-lg:12px;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.07);
+  --shadow-lg:0 16px 40px rgba(16,24,40,.18);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:var(--bg)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3{margin:0;line-height:1.25}
+h1{font-size:24px}h2{font-size:18px}h3{font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.small{font-size:12px}
+.row{display:flex;align-items:center;gap:8px}.between{justify-content:space-between}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}
+.stack>*+*{margin-top:12px}
+[hidden]{display:none!important}
+
+/* shell */
+.app{display:grid;grid-template-columns:64px 1fr;height:100vh}
+.rail{background:#14231c;display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:6px}
+.rail .logo{width:36px;height:36px;border-radius:9px;background:var(--accent);display:grid;place-items:center;margin-bottom:14px}
+.rail a{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;color:#b9c8c0;position:relative}
+.rail a:hover{background:#21362c;color:#fff;text-decoration:none}
+.rail a.on{background:#2c4a3c;color:#fff}
+.rail a .tip{position:absolute;left:52px;background:#111;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;z-index:30}
+.rail a:hover .tip,.rail a:focus-visible .tip{opacity:1}
+.rail svg.i{width:20px;height:20px}
+.col{display:flex;flex-direction:column;min-width:0;height:100vh}
+.top{height:60px;display:flex;align-items:center;gap:10px;padding:0 20px;flex:none}
+.top .title{font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;min-width:0}
+.top .title span.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .sep{width:1px;height:24px;background:var(--border);margin:0 4px}
+.main{flex:1;overflow:auto;padding:0 16px 16px}
+.count{background:#2c3a47;color:#fff;border-radius:10px;padding:0 8px;font-size:12px;font-weight:600;line-height:20px}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:var(--r);border:1px solid var(--border-input);background:var(--surface);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.danger{color:var(--danger);border-color:#e9b7b3}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:#e8ecef}
+.btn.sm{height:30px;padding:0 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.icon-btn{width:36px;height:36px;display:inline-grid;place-items:center;border-radius:var(--r);border:1px solid transparent;background:transparent;cursor:pointer;color:var(--text);position:relative}
+.icon-btn:hover{background:#e8ecef;text-decoration:none}
+.icon-btn.bordered{border-color:var(--border-input);background:var(--surface)}
+.dot{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--danger);border:2px solid var(--bg)}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:600;flex:none;font-size:14px}
+.avatar.sm{width:28px;height:28px;font-size:12px}
+input[type=text],input[type=email],input[type=tel],input[type=search],input[type=url],input:not([type]),select,textarea{
+  border:1px solid var(--border-input);border-radius:var(--r);background:var(--surface);padding:8px 10px;width:100%;min-height:36px}
+textarea{resize:vertical}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+select{padding-right:28px;cursor:pointer}
+.field{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.field>input,.field>select,.field>textarea{margin-top:5px;color:var(--text);font-weight:400}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.searchbox{position:relative}
+.searchbox svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--faint)}
+.searchbox input{padding-left:34px}
+
+/* surfaces */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg)}
+.pad{padding:20px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;line-height:20px;white-space:nowrap}
+.b-new{background:var(--success-soft);color:var(--success)}
+.b-over{background:var(--danger-soft);color:var(--danger)}
+.b-due{background:var(--warning-soft);color:var(--warning)}
+.b-grey{background:#eef1f4;color:#4b5563}
+.b-live{background:var(--success-soft);color:var(--success)}
+.pdot{width:9px;height:9px;border-radius:3px;display:inline-block;flex:none}
+.empty{text-align:center;padding:56px 20px;color:var(--muted)}
+.empty .big{width:56px;height:56px;border-radius:16px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin:0 auto 16px}
+.empty .big svg{width:28px;height:28px}
+.empty h2{color:var(--text);margin-bottom:6px}
+
+/* tables */
+.tablewrap{overflow:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--muted);background:var(--surface-2);padding:12px 14px;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;z-index:1}
+td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:hover td{background:#fafbfc}
+td.name{font-weight:500}
+.linkish{background:none;border:0;padding:0;color:var(--text);font-weight:500;cursor:pointer;text-align:left}
+.linkish:hover{color:var(--accent);text-decoration:underline}
+
+/* list page with filter panel */
+.listpage{display:grid;grid-template-columns:1fr 300px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);min-height:calc(100vh - 80px)}
+.listpage.nofilter{grid-template-columns:1fr}
+.listpage>.list{min-width:0;border-right:1px solid var(--border)}
+.toolbar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.filters{padding:16px;display:flex;flex-direction:column;gap:14px}
+.filters h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bulkbar{background:var(--accent-soft);padding:8px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+
+/* ticket cards */
+.tcards{padding:12px;display:flex;flex-direction:column;gap:10px}
+.tcard{display:grid;grid-template-columns:auto auto 1fr 200px;gap:14px;align-items:center;border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;background:var(--surface)}
+.tcard:hover{border-color:#c5d0da;box-shadow:var(--shadow)}
+.tcard .subj{font-size:15px;font-weight:600;color:var(--text);display:block;margin:4px 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcard .subj:hover{color:var(--accent)}
+.tmeta{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+.tmeta svg.i{width:15px;height:15px}
+.tside{display:flex;flex-direction:column;gap:4px}
+.mini{display:flex;align-items:center;gap:6px}
+.mini select{border:0;background:transparent;padding:2px 22px 2px 2px;min-height:26px;width:auto;max-width:170px;font-size:13px}
+.mini select:hover{background:var(--surface-2)}
+.mini svg.i{width:15px;height:15px;color:var(--muted)}
+.pager{display:flex;align-items:center;gap:6px;margin-left:auto}
+
+/* dashboard */
+.dash{display:grid;grid-template-columns:260px 1fr;gap:16px}
+.dnav{padding:14px}
+.dnav a{display:flex;justify-content:space-between;padding:10px 12px;border-radius:var(--r);color:var(--text)}
+.dnav a.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
+.dnav a:hover{text-decoration:none;background:var(--surface-2)}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.kpi{padding:16px 18px;display:block;color:var(--text);transition:box-shadow .12s}
+.kpi:hover{text-decoration:none;box-shadow:var(--shadow);border-color:#c5d0da}
+.kpi .n{font-size:28px;font-weight:700;margin-top:8px}
+.kpi.zero .n{color:var(--faint)}
+.trend{display:grid;grid-template-columns:1fr 300px;gap:20px;align-items:center}
+.stat{text-align:center;padding:14px 0}
+.stat .n{font-size:26px;font-weight:700}
+.chart text{font-size:11px;fill:var(--muted)}
+.chart .lbl{fill:var(--text);font-size:10.5px}
+
+/* ticket detail */
+.tdetail{display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start}
+.msg{display:flex;gap:12px;padding:18px 20px}
+.msg+.msg{border-top:1px solid var(--border)}
+.msg.note{background:var(--note)}
+.msg .body{white-space:pre-wrap;margin-top:6px;overflow-wrap:anywhere}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);padding:0 12px}
+.tab{background:none;border:0;padding:12px 12px 10px;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted);font-weight:500}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.props{padding:18px;display:flex;flex-direction:column;gap:12px;position:sticky;top:0}
+
+/* overlays */
+#overlay{position:fixed;inset:0;background:rgba(17,24,39,.45);z-index:40}
+#modal{position:fixed;inset:0;display:grid;place-items:center;z-index:50;pointer-events:none;padding:16px}
+#modal .dialog{pointer-events:auto;background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:24px}
+#modal .dialog h2{margin-bottom:16px}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--surface);box-shadow:var(--shadow-lg);z-index:50;transform:translateX(105%);transition:transform .2s ease;overflow:auto;padding:28px}
+#drawer.open{transform:none}
+#drawer .x{position:absolute;top:16px;right:16px}
+#menu{position:absolute;z-index:60;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:6px;min-width:200px;max-width:340px}
+#menu button,#menu a{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--text);text-align:left}
+#menu button:hover,#menu a:hover{background:var(--surface-2);text-decoration:none}
+#menu .hdr{padding:8px 12px;font-size:12px;color:var(--muted);font-weight:600}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2a37;color:#fff;padding:10px 16px;border-radius:var(--r);z-index:70;box-shadow:var(--shadow-lg)}
+
+/* KB */
+.kbhead{padding:28px 32px;border-bottom:1px solid var(--border)}
+.split{display:grid;grid-template-columns:1fr auto 1fr;gap:32px;align-items:center;padding:56px 32px}
+.split .or{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--faint)}
+.split .or::before,.split .or::after{content:"";width:1px;height:40px;background:var(--border)}
+.sugg{border:1px solid var(--border);border-radius:var(--r-lg)}
+.sugg div{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.sugg div+div{border-top:1px solid var(--border)}
+
+/* AI studio */
+.ai{display:grid;grid-template-columns:260px 1fr;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);min-height:calc(100vh - 80px)}
+.ainav{border-right:1px solid var(--border);padding:20px 14px;display:flex;flex-direction:column;gap:2px}
+.ainav .who{padding:0 8px 18px;margin-bottom:10px;border-bottom:1px solid var(--border)}
+.ainav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r);color:var(--text)}
+.ainav a:hover{background:var(--surface-2);text-decoration:none}
+.ainav a.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.ainav a.sub{padding-left:40px}
+.ainav .grp{display:flex;align-items:center;gap:10px;padding:10px 12px;font-weight:500}
+.aibody{padding:32px 40px;min-width:0}
+.aibody>p.lead{color:var(--muted);margin:6px 0 24px}
+.opt{display:flex;align-items:center;gap:16px;padding:20px 22px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);cursor:pointer;width:100%;text-align:left;max-width:900px}
+.opt+.opt{margin-top:14px}
+.opt:hover{border-color:#b7c5d1;box-shadow:var(--shadow)}
+.opt .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.opt .ic svg{width:22px;height:22px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:var(--r);border:1px solid var(--border-input);background:var(--surface);cursor:pointer;font-weight:500}
+.pill.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.charbox{border:1px solid var(--border-input);border-radius:var(--r-lg);overflow:hidden;max-width:900px}
+.charbox textarea{border:0;border-radius:0;padding:16px;min-height:120px}
+.charbox .foot{border-top:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:8px}
+.check{display:flex;align-items:center;gap:10px;padding:8px 0}
+.check .ok{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none}
+.check .ok.y{background:var(--success);color:#fff}.check .ok.n{border:2px solid var(--border-input)}
+.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.agentcard{padding:20px;color:var(--text);display:block}
+.agentcard:hover{text-decoration:none;box-shadow:var(--shadow);border-color:#c5d0da}
+.face{width:48px;height:48px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-size:24px}
+
+/* workflow canvas */
+.canvas{position:relative;background-color:var(--surface-2);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M24 20v8M20 24h8' stroke='%23d3dae1' stroke-width='1.2'/%3E%3C/svg%3E");border-radius:0 0 var(--r-lg) var(--r-lg);min-height:calc(100vh - 150px);overflow:auto}
+.flow{display:flex;flex-direction:column;align-items:center;padding:48px 20px 120px;transform-origin:top center}
+.node{width:min(460px,100%);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:14px 16px;display:flex;gap:14px}
+.node .ic{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;flex:none}
+.node textarea{border:0;padding:4px 0;min-height:44px;resize:none;background:transparent}
+.node textarea:focus{outline:none;background:var(--surface-2)}
+.link{width:2px;height:28px;border-left:2px dashed #b3bec9}
+.addstep{width:26px;height:26px;border-radius:50%;border:1px solid var(--border-input);background:var(--surface);display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.addstep:hover{color:var(--accent);border-color:var(--accent)}
+.zoombar{position:sticky;bottom:16px;left:16px;display:inline-flex;gap:4px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:4px 8px;box-shadow:var(--shadow);margin:0 0 16px 16px}
+
+/* chat */
+.chat{max-width:720px;border:1px solid var(--border);border-radius:var(--r-lg);display:flex;flex-direction:column;height:calc(100vh - 230px);min-height:380px}
+.chatlog{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:10px;background:var(--surface-2)}
+.bub{max-width:78%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.bub.bot{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-bottom-left-radius:4px}
+.bub.sys{align-self:center;background:transparent;color:var(--muted);font-size:12px}
+.chatin{display:flex;gap:8px;padding:12px;border-top:1px solid var(--border)}
+pre.code{background:#14231c;color:#d7f0e2;padding:14px;border-radius:var(--r);overflow:auto;font-size:12.5px}
+
+@media (max-width:1100px){
+  .kpis{grid-template-columns:repeat(3,1fr)}
+  .trend{grid-template-columns:1fr}
+  .dash{grid-template-columns:1fr}
+  .listpage{grid-template-columns:1fr}
+  .listpage>.filters{display:none}
+  .listpage.showf>.filters{display:flex;border-top:1px solid var(--border)}
+  .tdetail{grid-template-columns:1fr}
+  .props{position:static}
+}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .rail{flex-direction:row;justify-content:space-around;order:2;padding:6px;gap:0}
+  .rail .logo,.rail a .tip{display:none}
+  .col{height:calc(100vh - 56px)}
+  .top{padding:0 10px;gap:4px}
+  .top .hide-sm{display:none}
+  .main{padding:0 8px 8px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .tcard{grid-template-columns:auto auto 1fr}
+  .tcard .tside{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+  .ai{grid-template-columns:1fr}
+  .ainav{border-right:0;border-bottom:1px solid var(--border);flex-direction:row;overflow:auto;padding:10px}
+  .ainav .who,.ainav .grp{display:none}
+  .ainav a.sub{padding-left:12px}
+  .ainav a{white-space:nowrap}
+  .aibody{padding:20px 16px}
+  .split{grid-template-columns:1fr;padding:32px 16px}
+  .grid2,.grid3{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="22" height="22"><path d="M5 22l11-15 11 15-11-5z" fill="#fff"/></svg></div>
+    <a href="#/dashboard" data-nav="dashboard"></a>
+    <a href="#/tickets" data-nav="tickets"></a>
+    <a href="#/contacts" data-nav="contacts"></a>
+    <a href="#/companies" data-nav="companies"></a>
+    <a href="#/kb" data-nav="kb"></a>
+    <a href="#/ai" data-nav="ai"></a>
+  </nav>
+  <div class="col">
+    <header class="top">
+      <div class="title grow" id="title"></div>
+      <button class="btn" onclick="newMenu(event)" aria-haspopup="menu"><span data-i="plus"></span><span class="hide-sm">New</span><span data-i="down"></span></button>
+      <span class="sep hide-sm"></span>
+      <button class="btn" onclick="openSearch()" aria-label="Search"><span data-i="search"></span><span class="hide-sm">Search</span></button>
+      <button class="icon-btn" onclick="bellMenu(event)" aria-label="Notifications" id="bell"><span data-i="bell"></span></button>
+      <button class="avatar sm" style="background:var(--accent-soft);color:var(--accent);border:0;cursor:pointer" onclick="meMenu(event)" aria-label="Account menu" id="me"></button>
+    </header>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+<div id="overlay" hidden onclick="closeAll()"></div>
+<div id="modal" hidden></div>
+<aside id="drawer" aria-hidden="true"></aside>
+<div id="menu" hidden role="menu"></div>
+
+<script>
+/* ============ basics ============ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
+const KEY = 'kestrel-desk-v1';
+const sod = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function dur(ms){ ms = Math.abs(ms);
+  if (ms < HOUR) return plural(Math.max(1, Math.round(ms/MIN)), 'minute');
+  if (ms < DAY) return plural(Math.round(ms/HOUR), 'hour');
+  return plural(Math.round(ms/DAY), 'day'); }
+const ago = t => Date.now() - t < MIN ? 'just now' : dur(Date.now() - t) + ' ago';
+const fmtDate = t => new Date(t).toLocaleString(undefined, {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+const uid = p => p + Math.random().toString(36).slice(2, 8);
+const opts = (list, val) => list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o];
+  return `<option value="${esc(v)}"${String(v) === String(val ?? '') ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
+
+const ICONS = {
+  dashboard:'<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M7 17h10"/>',
+  tickets:'<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z"/><path d="M14 5v14" stroke-dasharray="2 2"/>',
+  contacts:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.5-4 4-6 8-6s7.5 2 8 6"/>',
+  companies:'<rect x="4" y="3" width="11" height="18" rx="1"/><path d="M15 9h4a1 1 0 0 1 1 1v11H4M8 7h3M8 11h3M8 15h3"/>',
+  kb:'<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/>',
+  ai:'<rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 4v4M9 14h.01M15 14h.01M2 13v3M22 13v3"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', down:'<path d="M7 10l5 5 5-5"/>', left:'<path d="M15 6l-6 6 6 6"/>', right:'<path d="M9 6l6 6-6 6"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>', search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.5-4 4-6 8-6s7.5 2 8 6"/>', status:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', upload:'<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>', filter:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',
+  spark:'<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>', trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  dots:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>', chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+  qa:'<path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 1 1 2.5 2c-.5.2-.5.6-.5 1M12 14h.01"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  flask:'<path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19l-5-10V3"/><path d="M7 15h10"/>',
+  rocket:'<path d="M5 19c1-3 2-4 4-5l1 1c-1 2-2 3-5 4zM9 14c2-6 6-10 11-11-1 5-5 9-11 11z"/><circle cx="15" cy="9" r="1.5"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', tone:'<path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 11v2"/>',
+  handoff:'<path d="M4 12h9M10 8l4 4-4 4M17 5v14"/>', id:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.5-2 3-2s2.5.5 3 2M14 10h4M14 13h3"/>',
+  collect:'<path d="M4 20h4L19 9l-4-4L4 16z"/>', api:'<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>', cond:'<path d="M12 3l9 9-9 9-9-9z"/>',
+  respond:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
+  camera:'<rect x="3" y="6" width="18" height="14" rx="4"/><circle cx="12" cy="13" r="3.5"/><path d="M17 9.5h.01"/>', people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3-5 6.5-5s6 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .5 3.2 2 3.5 5"/>',
+  check:'<path d="M5 12l5 5 9-10"/>', pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/>', zin:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6M11 8v6"/>', zout:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/>',
+};
+const icon = (n, extra='') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${ICONS[n] || ''}</svg>`;
+const AV_COLORS = [['#fde7ec','#a3324f'],['#e4eefc','#2f5aa8'],['#fff4cf','#8a6100'],['#e5f5ec','#1b7f50'],['#efe8fb','#6941b1'],['#ffeadb','#a9551b']];
+const avatar = (name, cls='') => { const n = name || '?'; const [bg, fg] = AV_COLORS[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % AV_COLORS.length];
+  return `<span class="avatar ${cls}" style="background:${bg};color:${fg}" aria-hidden="true">${esc(n.trim()[0]?.toUpperCase() || '?')}</span>`; };
+
+/* ============ data ============ */
+const STATUSES = [['open','Open'],['pending','Pending'],['resolved','Resolved'],['closed','Closed']];
+const PRIORITIES = [['low','Low'],['medium','Medium'],['high','High'],['urgent','Urgent']];
+const SLA = {urgent:[1,4], high:[4,24], medium:[8,48], low:[24,72]}; // hours: [first response, resolution]
+const TYPES = ['Question','Incident','Problem','Feature request','Refund'];
+const SOURCES = [['email','Email'],['portal','Portal'],['chat','Chat'],['phone','Phone']];
+const STATUS_LABEL = Object.fromEntries(STATUSES), PRIO_LABEL = Object.fromEntries(PRIORITIES), SOURCE_LABEL = Object.fromEntries(SOURCES);
+
+function seed(){
+  let x = 20261215; const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  const pick = a => a[Math.floor(r() * a.length)];
+  const now = Date.now(), today = sod(now);
+  const agents = [{id:'a1', name:'Riya Kapoor'}, {id:'a2', name:'Tomás Herrera'}, {id:'a3', name:'Ines Okafor'}];
+  const groups = ['Billing','Technical','General'];
+  const companies = [['Brightline Logistics','brightline.example'],['Northfield Foods','northfield.example'],['Orbit Learning','orbitlearn.example'],
+    ['Copperleaf Studio','copperleaf.example'],['Halden Machinery','halden.example'],['Pinecrest Clinics','pinecrest.example']]
+    .map(([name, domain], i) => ({id:'co' + (i + 1), name, domain}));
+  const first = ['Aarav','Maya','Lucas','Zara','Kabir','Elena','Noah','Sana','Omar','Hana','Leo','Diya','Felix','Amara','Ravi','Chloe','Ishaan','Nora','Arjun','Lina','Mateo','Tara','Yusuf','Ella'];
+  const last = ['Mehta','Fischer','Nakamura','Silva','Bose','Laurent','Adeyemi','Novak','Iyer','Grant','Romero','Sato'];
+  const contacts = first.map((f, i) => { const l = last[i % last.length]; const co = r() < .7 ? pick(companies) : null;
+    return {id:'c' + (i + 1), name:`${f} ${l}`, email:`${f}.${l}`.toLowerCase() + '@' + (co ? co.domain : 'mail.example'),
+      phone: r() < .5 ? '+1 555 01' + String(10 + i).padStart(2, '0') : '', title: r() < .5 ? pick(['Ops manager','Accountant','Founder','IT lead','Buyer','Office admin']) : '',
+      companyId: co ? co.id : null, tags: r() < .3 ? ['vip'] : [], created: now - Math.floor(r() * 60) * DAY}; });
+  const subjects = [
+    ['Invoice shows the wrong billing address','Hi, our latest invoice still has our old office address. Can you update it and resend?'],
+    ['Cannot log in after password reset','I reset my password this morning but the login page keeps saying invalid credentials.'],
+    ['Refund for duplicate charge','We were charged twice for this month. Please refund the duplicate payment.'],
+    ['Export to CSV is missing columns','The CSV export does not include the custom fields we added last week.'],
+    ['How do I add a second admin?','We need another person on our team to have admin rights. How do we do that?'],
+    ['App is very slow since yesterday','Pages take 20+ seconds to load for everyone on our team since yesterday afternoon.'],
+    ['Request to cancel subscription','Please cancel our plan at the end of the current billing cycle.'],
+    ['Shipment not received yet','Our order was marked as shipped 9 days ago but we have not received anything.'],
+    ['Feature idea: dark mode','Our night shift would love a dark theme. Is that on the roadmap?'],
+    ['Change the logo on our account','We rebranded. How do we replace the logo on our account and emails?'],
+    ['Emails going to spam','Customers say your notification emails end up in their spam folder.'],
+    ['Wrong tax rate applied','The invoice applied 18% tax but our region should be 12%.'],
+    ['Data import failed at row 214','The contact import stops with an error at row 214. File attached.'],
+    ['Need a copy of our contract','Could you send us a PDF copy of our signed agreement?'],
+    ['Two-factor codes not arriving','SMS codes for two-factor sign-in are not arriving on any of our phones.'],
+    ['Upgrade to annual billing','We would like to switch to annual billing. What is the discount?'],
+  ];
+  const tickets = []; let id = 1;
+  const plan = [...Array(14)].map(() => today + r() * (now - today))
+    .concat([...Array(22)].map(() => today - r() * DAY))
+    .concat([...Array(34)].map(() => today - DAY - r() * 28 * DAY)).sort((a, b) => a - b);
+  for (const created of plan){
+    const [subject, body] = pick(subjects), c = pick(contacts);
+    const priority = pick(['low','low','low','medium','medium','high','urgent']);
+    const age = now - created;
+    let status = age < DAY ? pick(['open','open','open','pending']) : age < 3 * DAY ? pick(['open','pending','resolved']) : pick(['resolved','closed','closed','open']);
+    const t = mkTicket({id:id++, subject, body, contactId:c.id, priority, status:'open', created, source:pick(['email','email','email','portal','chat','phone']),
+      group:pick(groups), type:pick(TYPES), agent: r() < .35 && age < DAY ? null : pick(agents).id});
+    const replied = status !== 'open' || r() < .3;
+    if (replied){ const at = created + r() * Math.min(age, SLA[priority][0] * HOUR * 1.6);
+      t.messages.push({kind:'agent', author:agents.find(a => a.id === t.agent)?.name || agents[0].name, body:'Thanks for reaching out. I am looking into this now and will update you shortly.', at});
+      t.firstRespondedAt = at; }
+    if (status === 'resolved' || status === 'closed'){ t.resolvedAt = Math.min(now, (t.firstRespondedAt || created) + r() * 3 * DAY); }
+    t.status = status; t.updated = t.resolvedAt || t.firstRespondedAt || created;
+    tickets.push(t);
+  }
+  tickets.reverse();
+  return {v:1, me:'a1', next:id, agents, groups, companies, contacts, tickets, articles:[], notifSeen:0,
+    ui:{f:{view:'unresolved', agent:'', group:'', priority:'', created:'', q:''}, sort:'created', page:0, source:'', cq:'', kq:''},
+    ai:[{id:'g1', name:'Support Assistant', active:true, context:'', instructions:'',
+      knowledge:{urls:[], files:[], articles:[], qas:[
+        {q:'What are your support hours?', a:'Our team is available Monday to Friday, 9am to 6pm. Messages sent outside those hours are answered the next working morning.'},
+        {q:'How long does a refund take?', a:'Approved refunds reach your account in 5 to 7 working days, depending on your bank.'}]},
+      workflows:[
+        {id:'w1', name:'Refund request', desc:'When a customer asks for money back on an order', status:'live', created:now - 9*DAY,
+          trigger:'Customer wants a refund for an order', steps:[
+            {type:'collect', text:'What is your order number?'}, {type:'api', text:'Look up the order in the store system'},
+            {type:'cond', text:'Was the order delivered in the last 30 days?'}, {type:'respond', text:'Your refund request is logged. You will get a confirmation email within one working day.'}]},
+        {id:'w2', name:'Talk to a person', desc:'When a customer asks for a human', status:'draft', created:now - 2*DAY,
+          trigger:'Customer asks to speak with a human or agent', steps:[{type:'handoff', text:'Connecting you with someone from our team.'}]}],
+      config:{languages:['English'], tone:'Friendly', length:'Short', fallback:"I'm not sure about that one yet. Could you rephrase, or ask for a person?",
+        handoffAfter:2, handoffMsg:"Let me bring in someone from our team. They'll reply here and by email.", displayName:'Ava', avatar:'🦉'},
+      channels:{web:false}}],
+  };
+}
+function mkTicket(o){
+  const [fr, res] = SLA[o.priority];
+  return {id:o.id, subject:o.subject, contactId:o.contactId, priority:o.priority, status:o.status, created:o.created, updated:o.created,
+    source:o.source || 'email', group:o.group || '', type:o.type || 'Question', agent:o.agent || null,
+    frDue:o.created + fr * HOUR, resDue:o.created + res * HOUR, firstRespondedAt:null, resolvedAt:null,
+    messages:[{kind:'contact', author:null, body:o.body, at:o.created}]};
+}
+function load(){ try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch {} return seed(); }
+let S = load();
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast('Could not save — browser storage is full'); } }
+
+const contact = id => S.contacts.find(c => c.id === id);
+const company = id => S.companies.find(c => c.id === id);
+const agentName = id => S.agents.find(a => a.id === id)?.name;
+const ticket = id => S.tickets.find(t => t.id === +id);
+const aiAgent = id => S.ai.find(a => a.id === id);
+
+/* ============ ticket logic (pure-ish, tested in selftest) ============ */
+const unresolved = t => t.status === 'open' || t.status === 'pending';
+const dueAt = t => t.firstRespondedAt ? t.resDue : t.frDue;
+const isOverdue = (t, now) => unresolved(t) && dueAt(t) < now;
+function metrics(ts, now){
+  const eod = sod(now) + DAY, u = ts.filter(unresolved);
+  return {unresolved:u.length, overdue:u.filter(t => isOverdue(t, now)).length,
+    dueToday:u.filter(t => !isOverdue(t, now) && dueAt(t) < eod).length,
+    open:u.filter(t => t.status === 'open').length, pending:u.filter(t => t.status === 'pending').length,
+    unassigned:u.filter(t => !t.agent).length};
+}
+const VIEWS = {all:'All tickets', unresolved:'Unresolved tickets', overdue:'Overdue tickets', duetoday:'Due today', open:'Open tickets',
+  pending:'Pending tickets', unassigned:'Unassigned tickets', resolved:'Resolved tickets', closed:'Closed tickets'};
+function matchView(t, v, now){
+  const eod = sod(now) + DAY;
+  switch (v){
+    case 'unresolved': return unresolved(t);
+    case 'overdue': return isOverdue(t, now);
+    case 'duetoday': return unresolved(t) && !isOverdue(t, now) && dueAt(t) < eod;
+    case 'unassigned': return unresolved(t) && !t.agent;
+    case 'open': case 'pending': case 'resolved': case 'closed': return t.status === v;
+    default: return true;
+  }
+}
+function filteredTickets(){
+  const f = S.ui.f, now = Date.now(), q = f.q.trim().toLowerCase();
+  const since = {today:sod(now), '7':now - 7*DAY, '30':now - 30*DAY}[f.created] || 0;
+  const rank = {urgent:0, high:1, medium:2, low:3};
+  return S.tickets.filter(t => matchView(t, f.view, now)
+      && (!f.agent || (f.agent === 'none' ? !t.agent : t.agent === f.agent))
+      && (!f.group || t.group === f.group) && (!f.priority || t.priority === f.priority) && t.created >= since
+      && (!q || (t.subject + ' #' + t.id + ' ' + (contact(t.contactId)?.name || '')).toLowerCase().includes(q)))
+    .sort({created:(a, b) => b.created - a.created, updated:(a, b) => b.updated - a.updated,
+      priority:(a, b) => rank[a.priority] - rank[b.priority] || b.created - a.created, due:(a, b) => dueAt(a) - dueAt(b)}[S.ui.sort]);
+}
+function createTicket({subject, body, contactId, priority='low', status='open', agent=null, group='', source='email', type='Question'}){
+  const t = mkTicket({id:S.next++, subject, body, contactId, priority, status, created:Date.now(), agent, group, source, type});
+  S.tickets.unshift(t); save(); return t;
+}
+function setT(id, field, val){
+  const t = ticket(id); if (!t) return;
+  t[field] = val || (field === 'agent' ? null : val);
+  if (field === 'status'){ t.resolvedAt = unresolved(t) ? null : (t.resolvedAt || Date.now()); }
+  if (field === 'priority'){ const [fr, res] = SLA[val]; t.frDue = t.created + fr * HOUR; t.resDue = t.created + res * HOUR; }
+  t.updated = Date.now(); save(); render(); toast('Ticket #' + id + ' updated');
+}
+
+/* ============ shell ============ */
+const NAV = {dashboard:'Dashboard', tickets:'Tickets', contacts:'Contacts', companies:'Companies', kb:'Knowledge base', ai:'AI agents'};
+document.querySelectorAll('[data-nav]').forEach(a => { a.innerHTML = icon(a.dataset.nav) + `<span class="tip">${NAV[a.dataset.nav]}</span>`; a.setAttribute('aria-label', NAV[a.dataset.nav]); });
+document.querySelectorAll('[data-i]').forEach(s => s.outerHTML = icon(s.dataset.i));
+const route = () => (location.hash.slice(2) || 'dashboard').split('/').map(decodeURIComponent);
+
+function render(){
+  const [p, a, b, c] = route();
+  const views = {dashboard:vDashboard, tickets:vTickets, contacts:vContacts, companies:vCompanies, kb:vKB, ai:vAI};
+  const v = (views[p] || vDashboard)(a, b, c);
+  $('#title').innerHTML = v.title; $('#main').innerHTML = v.html;
+  document.title = (v.doc || NAV[p] || 'Dashboard') + ' · Kestrel Desk';
+  document.querySelectorAll('[data-nav]').forEach(n => n.classList.toggle('on', n.dataset.nav === p));
+  $('#me').textContent = (agentName(S.me) || '?')[0];
+  const unseen = S.tickets.some(t => t.created > S.notifSeen && !t.firstRespondedAt);
+  $('#bell').querySelector('.dot')?.remove(); if (unseen) $('#bell').insertAdjacentHTML('beforeend', '<span class="dot"></span>');
+  v.after?.();
+}
+window.addEventListener('hashchange', () => { closeAll(); render(); $('#main').scrollTop = 0; });
+
+function toast(msg){ document.querySelector('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role','status'); d.textContent = msg; document.body.append(d); setTimeout(() => d.remove(), 2200); }
+function modal(html){ $('#modal').innerHTML = `<div class="dialog" role="dialog" aria-modal="true">${html}</div>`; $('#modal').hidden = false; $('#overlay').hidden = false; $('#modal').querySelector('input,select,textarea')?.focus(); }
+function drawer(html){ const d = $('#drawer'); d.innerHTML = `<button class="icon-btn x" onclick="closeAll()" aria-label="Close">${icon('x')}</button>` + html; d.classList.add('open'); d.setAttribute('aria-hidden','false'); $('#overlay').hidden = false; }
+function closeAll(){ $('#modal').hidden = true; $('#overlay').hidden = true; $('#drawer').classList.remove('open'); $('#drawer').setAttribute('aria-hidden','true'); $('#menu').hidden = true; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').hidden = true; });
+function openMenu(e, html){
+  e.stopPropagation(); const m = $('#menu'); m.innerHTML = html; m.hidden = false;
+  const r = e.currentTarget.getBoundingClientRect();
+  m.style.top = (r.bottom + 6 + scrollY) + 'px'; m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.querySelector('button,a')?.focus();
+}
+function newMenu(e){ openMenu(e, `<button onclick="newTicket()">${icon('tickets')}Ticket</button><button onclick="editContact()">${icon('contacts')}Contact</button>
+  <button onclick="editCompany()">${icon('companies')}Company</button><a href="#/kb/article/new">${icon('kb')}Article</a><button onclick="newAgent()">${icon('ai')}AI agent</button>`); }
+function bellMenu(e){
+  const list = S.tickets.filter(t => !t.firstRespondedAt && unresolved(t)).slice(0, 6);
+  openMenu(e, `<div class="hdr">Waiting for a first reply</div>` + (list.map(t => `<a href="#/tickets/${t.id}"><span class="grow"><b>#${t.id}</b> ${esc(t.subject)}<br><span class="small muted">${ago(t.created)}</span></span></a>`).join('') || '<div class="hdr">All caught up.</div>'));
+  S.notifSeen = Date.now(); save(); $('#bell').querySelector('.dot')?.remove();
+}
+function meMenu(e){ openMenu(e, `<div class="hdr">Signed in as ${esc(agentName(S.me))}</div>
+  ${S.agents.map(a => `<button onclick="S.me='${a.id}';save();render()">${a.id === S.me ? icon('check') : '<span style="width:18px"></span>'}Switch to ${esc(a.name)}</button>`).join('')}
+  <button onclick="resetDemo()">${icon('trash')}Reset demo data</button>`); }
+function resetDemo(){ if (confirm('Reset all data back to the sample set?')){ localStorage.removeItem(KEY); S = seed(); save(); location.hash = '#/dashboard'; render(); } }
+
+function download(name, rows){
+  const cell = v => /[",\n]/.test(String(v ?? '')) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v ?? '');
+  const blob = new Blob([rows.map(r => r.map(cell).join(',')).join('\n')], {type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* ============ search ============ */
+function openSearch(){
+  modal(`<h2>Search</h2><div class="searchbox">${icon('search')}<input type="search" id="gs" placeholder="Tickets, contacts, articles…" oninput="drawSearch(this.value)" aria-label="Search everything"></div><div id="gsr" style="margin-top:12px"></div>`);
+  drawSearch('');
+}
+function drawSearch(q){
+  q = q.trim().toLowerCase(); const out = $('#gsr'); if (!q){ out.innerHTML = '<p class="muted small">Type to search by subject, ticket number, name, email or article title.</p>'; return; }
+  const ts = S.tickets.filter(t => (t.subject + ' #' + t.id).toLowerCase().includes(q)).slice(0, 6);
+  const cs = S.contacts.filter(c => (c.name + ' ' + c.email).toLowerCase().includes(q)).slice(0, 5);
+  const as = S.articles.filter(a => a.title.toLowerCase().includes(q)).slice(0, 5);
+  const sec = (h, items) => items ? `<div class="small muted" style="margin:12px 0 4px;font-weight:600">${h}</div>${items}` : '';
+  out.innerHTML = (sec('Tickets', ts.map(t => `<a class="row" style="padding:6px 0" href="#/tickets/${t.id}">${icon('tickets')}#${t.id} ${esc(t.subject)}</a>`).join(''))
+    + sec('Contacts', cs.map(c => `<button class="linkish row" style="padding:6px 0" onclick="closeAll();openContact('${c.id}')">${icon('contacts')}${esc(c.name)} <span class="muted">${esc(c.email)}</span></button>`).join(''))
+    + sec('Articles', as.map(a => `<a class="row" style="padding:6px 0" href="#/kb/article/${a.id}">${icon('kb')}${esc(a.title)}</a>`).join(''))) || '<p class="muted">Nothing matches that.</p>';
+}
+
+/* ============ dashboard ============ */
+function vDashboard(sub){
+  const now = Date.now(), src = S.ui.source;
+  const ts = S.tickets.filter(t => !src || t.source === src);
+  const nav = `<div class="card dnav"><div class="small muted" style="font-weight:600;padding:4px 12px 8px">Dashboards</div>
+    <a href="#/dashboard" class="${sub ? '' : 'on'}">Overview ${sub ? '' : icon('check')}</a><a href="#/dashboard/workload" class="${sub === 'workload' ? 'on' : ''}">Agent workload ${sub === 'workload' ? icon('check') : ''}</a></div>`;
+  const filter = `<div class="card row wrap" style="padding:10px 16px;margin-bottom:12px">${icon('filter')}<label class="row small muted">Source
+    <select style="width:auto" onchange="S.ui.source=this.value;save();render()">${opts([['','All sources'], ...SOURCES], src)}</select></label></div>`;
+  if (sub === 'workload'){
+    const rows = [...S.agents, {id:null, name:'Unassigned'}].map(a => { const mine = ts.filter(t => (t.agent || null) === a.id);
+      return `<tr><td class="name"><span class="row">${avatar(a.name, 'sm')}${esc(a.name)}</span></td><td>${mine.filter(t => t.status === 'open').length}</td><td>${mine.filter(t => t.status === 'pending').length}</td>
+        <td>${mine.filter(t => isOverdue(t, now)).length}</td><td>${mine.filter(t => t.resolvedAt >= sod(now)).length}</td>
+        <td><a href="#/tickets" onclick="S.ui.f={...S.ui.f,view:'unresolved',agent:'${a.id || 'none'}'};S.ui.page=0;save()">View tickets</a></td></tr>`; }).join('');
+    return {title:'<span class="t">Agent workload</span>', html:`<div class="dash">${nav}<div>${filter}<div class="card tablewrap"><table><thead><tr><th>Agent</th><th>Open</th><th>Pending</th><th>Overdue</th><th>Resolved today</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div></div>`};
+  }
+  const m = metrics(ts, now);
+  const k = [['Unresolved', m.unresolved, 'unresolved'], ['Overdue', m.overdue, 'overdue'], ['Due today', m.dueToday, 'duetoday'], ['Open', m.open, 'open'], ['Pending', m.pending, 'pending'], ['Unassigned', m.unassigned, 'unassigned']];
+  const kpis = `<div class="kpis">${k.map(([l, n, v]) => `<a class="card kpi ${n ? '' : 'zero'}" href="#/tickets" onclick="S.ui.f={view:'${v}',agent:'',group:'',priority:'',created:'',q:''};S.ui.page=0;save()"><div>${l}</div><div class="n">${n}</div></a>`).join('')}</div>`;
+  // today's trend
+  const t0 = sod(now), y0 = t0 - DAY, hourNow = new Date(now).getHours();
+  const today = Array(24).fill(0), yest = Array(24).fill(0);
+  ts.forEach(t => { if (t.created >= t0) today[new Date(t.created).getHours()]++; else if (t.created >= y0) yest[new Date(t.created).getHours()]++; });
+  const recvToday = today.reduce((a, b) => a + b, 0), recvYestSoFar = yest.slice(0, hourNow + 1).reduce((a, b) => a + b, 0);
+  const delta = recvYestSoFar ? Math.round((recvToday - recvYestSoFar) / recvYestSoFar * 100) : null;
+  const resolvedToday = ts.filter(t => t.resolvedAt >= t0);
+  const withinSla = resolvedToday.length ? Math.round(resolvedToday.filter(t => t.resolvedAt <= t.resDue).length / resolvedToday.length * 100) + '%' : '—';
+  const fr = ts.filter(t => t.firstRespondedAt >= t0);
+  const avgFr = fr.length ? dur(fr.reduce((a, t) => a + t.firstRespondedAt - t.created, 0) / fr.length) : '—';
+  const html = `<div class="dash">${nav}<div>${filter}${kpis}
+    <div class="card pad" style="margin-top:12px"><h3>Tickets received today</h3><p class="small muted" style="margin:2px 0 8px">By hour created, compared with yesterday</p>
+      <div class="trend">${lineChart([{label:'Yesterday', data:yest, color:'#9fc9b3', dash:'4 3'}, {label:'Today', data:today.slice(0, hourNow + 1), color:'var(--accent)'}])}
+      <div class="grid2">
+        <div class="stat"><div class="small muted">Received</div><div class="n">${recvToday}</div>${delta === null ? '' : `<div class="small" style="color:${delta >= 0 ? 'var(--warning)' : 'var(--success)'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}% vs. yesterday so far</div>`}</div>
+        <div class="stat"><div class="small muted">Resolved</div><div class="n">${resolvedToday.length}</div></div>
+        <div class="stat"><div class="small muted">Avg. first response</div><div class="n" style="font-size:20px">${avgFr}</div></div>
+        <div class="stat"><div class="small muted">Resolved within SLA</div><div class="n">${withinSla}</div></div>
+      </div></div></div></div></div>`;
+  return {title:'<span class="t">Dashboard</span>', html};
+}
+function lineChart(series){
+  const W = 640, H = 260, L = 32, R = 12, T = 16, B = 34;
+  const max = Math.max(4, ...series.flatMap(s => s.data)); const yMax = Math.ceil(max / 2) * 2;
+  const X = h => L + h * (W - L - R) / 23, Y = v => T + (H - T - B) * (1 - v / yMax);
+  let g = '';
+  for (let v = 0; v <= yMax; v += yMax / 4) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e8ecef"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let h = 0; h < 24; h += 3) g += `<text x="${X(h)}" y="${H - 14}" text-anchor="middle">${String(h).padStart(2, '0')}:00</text>`;
+  for (const s of series){
+    g += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} points="${s.data.map((v, h) => X(h) + ',' + Y(v)).join(' ')}"/>`;
+    s.data.forEach((v, h) => { g += `<circle cx="${X(h)}" cy="${Y(v)}" r="3" fill="${s.color}"><title>${s.label} ${h}:00 — ${v}</title></circle>`; if (v) g += `<text class="lbl" x="${X(h)}" y="${Y(v) - 7}" text-anchor="middle">${v}</text>`; });
+  }
+  const legend = series.map(s => `<span class="row small"><span class="pdot" style="background:${s.color}"></span>${s.label}</span>`).join('');
+  return `<div><svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tickets created per hour, today versus yesterday">${g}</svg><div class="row" style="gap:16px;justify-content:center">${legend}</div></div>`;
+}
+
+/* ============ tickets ============ */
+const PER_PAGE = 30; let selected = new Set();
+function vTickets(id){
+  if (id) return vTicket(id);
+  const all = filteredTickets(), pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+  S.ui.page = Math.min(S.ui.page, pages - 1);
+  const list = all.slice(S.ui.page * PER_PAGE, (S.ui.page + 1) * PER_PAGE), f = S.ui.f, now = Date.now();
+  selected = new Set([...selected].filter(id => list.some(t => t.id === id)));
+  const cards = list.map(t => { const c = contact(t.contactId), due = dueAt(t);
+    const badge = isOverdue(t, now) ? '<span class="badge b-over">Overdue</span>' : !t.firstRespondedAt && unresolved(t) ? '<span class="badge b-new">New</span>'
+      : t.messages.at(-1).kind === 'contact' && unresolved(t) ? '<span class="badge b-due">Customer replied</span>' : '';
+    const dueTxt = !unresolved(t) ? `${STATUS_LABEL[t.status]} ${ago(t.resolvedAt || t.updated)}`
+      : `${t.firstRespondedAt ? 'Resolution' : 'First response'} ${due < now ? 'overdue by ' + dur(now - due) : 'due in ' + dur(due - now)}`;
+    return `<div class="tcard"><input type="checkbox" aria-label="Select ticket ${t.id}" ${selected.has(t.id) ? 'checked' : ''} onchange="toggleSel(${t.id},this.checked)">
+      ${avatar(c?.name)}
+      <div style="min-width:0">${badge}<a class="subj" href="#/tickets/${t.id}">${esc(t.subject)} <span class="muted" style="font-weight:400">#${t.id}</span></a>
+        <div class="tmeta">${icon(t.source === 'phone' ? 'phone' : t.source === 'chat' ? 'chat' : 'mail')}<span>${esc(c?.name || 'Unknown contact')}</span>·<span>Created ${ago(t.created)}</span>·${icon('clock')}<span>${dueTxt}</span></div></div>
+      <div class="tside">
+        <label class="mini"><span class="pdot" style="background:var(--p-${t.priority})"></span><select aria-label="Priority" onchange="setT(${t.id},'priority',this.value)">${opts(PRIORITIES, t.priority)}</select></label>
+        <label class="mini">${icon('user')}<select aria-label="Agent" onchange="setT(${t.id},'agent',this.value)">${opts([['', '— Unassigned'], ...S.agents.map(a => [a.id, a.name])], t.agent || '')}</select></label>
+        <label class="mini">${icon('status')}<select aria-label="Status" onchange="setT(${t.id},'status',this.value)">${opts(STATUSES, t.status)}</select></label>
+      </div></div>`; }).join('');
+  const bulk = selected.size ? `<div class="bulkbar"><b>${selected.size} selected</b>
+    <select style="width:auto" onchange="bulk('agent',this.value)"><option value="">Assign to…</option>${opts(S.agents.map(a => [a.id, a.name]))}</select>
+    <select style="width:auto" onchange="bulk('status',this.value)"><option value="">Set status…</option>${opts(STATUSES)}</select>
+    <button class="btn sm danger" onclick="bulkDelete()">${icon('trash')}Delete</button><button class="btn sm ghost" onclick="selected.clear();render()">Clear</button></div>` : '';
+  const nFilters = ['agent','group','priority','created','q'].filter(k => f[k]).length + (f.view !== 'all' ? 1 : 0);
+  const html = `<div class="listpage" id="lp"><div class="list">
+    <div class="toolbar"><input type="checkbox" aria-label="Select all on this page" ${list.length && list.every(t => selected.has(t.id)) ? 'checked' : ''} onchange="list_selectAll(this.checked)">
+      <label class="row small muted">Sort by <select style="width:auto" onchange="S.ui.sort=this.value;save();render()">${opts([['created','Date created'],['updated','Last updated'],['priority','Priority'],['due','Due soonest']], S.ui.sort)}</select></label>
+      <div class="pager"><button class="btn sm" onclick="exportTickets()">${icon('download')}Export</button>
+        <span class="small muted">${all.length ? S.ui.page * PER_PAGE + 1 : 0}–${S.ui.page * PER_PAGE + list.length} of ${all.length}</span>
+        <button class="icon-btn bordered" aria-label="Previous page" ${S.ui.page ? '' : 'disabled'} onclick="S.ui.page--;render()">${icon('left')}</button>
+        <button class="icon-btn bordered" aria-label="Next page" ${S.ui.page < pages - 1 ? '' : 'disabled'} onclick="S.ui.page++;render()">${icon('right')}</button>
+        <button class="btn sm" onclick="document.getElementById('lp').classList.toggle('showf')">${icon('filter')}Filters${nFilters ? ` (${nFilters})` : ''}</button></div></div>
+    ${bulk}
+    ${cards ? `<div class="tcards">${cards}</div>` : `<div class="empty"><div class="big">${icon('tickets')}</div><h2>No tickets here</h2><p>Nothing matches these filters.</p><button class="btn" onclick="S.ui.f={view:'all',agent:'',group:'',priority:'',created:'',q:''};save();render()">Clear filters</button></div>`}
+    </div>
+    <form class="filters" onsubmit="return applyFilters(event)"><div class="row between"><h3>Filters</h3><button type="button" class="btn sm ghost" onclick="S.ui.f={view:'all',agent:'',group:'',priority:'',created:'',q:''};save();render()">Reset</button></div>
+      <div class="searchbox">${icon('search')}<input name="q" type="search" value="${esc(f.q)}" placeholder="Subject, #number or contact" aria-label="Search tickets"></div>
+      <label class="field">View<select name="view">${opts(Object.entries(VIEWS).map(([k, v]) => [k, v]), f.view)}</select></label>
+      <label class="field">Agent<select name="agent">${opts([['', 'Any agent'], ['none', 'Unassigned'], ...S.agents.map(a => [a.id, a.name])], f.agent)}</select></label>
+      <label class="field">Group<select name="group">${opts([['', 'Any group'], ...S.groups], f.group)}</select></label>
+      <label class="field">Priority<select name="priority">${opts([['', 'Any priority'], ...PRIORITIES], f.priority)}</select></label>
+      <label class="field">Created<select name="created">${opts([['', 'Any time'], ['today', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days']], f.created)}</select></label>
+      <button class="btn primary" style="justify-content:center">Apply</button></form></div>`;
+  return {title:`<span class="t">${VIEWS[f.view] || 'Tickets'}</span><span class="count">${all.length}</span>`, html, doc:'Tickets'};
+}
+function applyFilters(e){ e.preventDefault(); S.ui.f = Object.fromEntries(new FormData(e.target)); S.ui.page = 0; save(); render(); return false; }
+function toggleSel(id, on){ on ? selected.add(id) : selected.delete(id); render(); }
+function list_selectAll(on){ const ids = filteredTickets().slice(S.ui.page * PER_PAGE, (S.ui.page + 1) * PER_PAGE).map(t => t.id); ids.forEach(id => on ? selected.add(id) : selected.delete(id)); render(); }
+function bulk(field, val){ if (!val) return; const now = Date.now();
+  for (const id of selected){ const t = ticket(id); t[field] = val; if (field === 'status') t.resolvedAt = unresolved(t) ? null : (t.resolvedAt || now); t.updated = now; }
+  toast(`Updated ${plural(selected.size, 'ticket')}`); selected.clear(); save(); render(); }
+function bulkDelete(){ if (!confirm(`Delete ${plural(selected.size, 'ticket')}? This cannot be undone.`)) return;
+  S.tickets = S.tickets.filter(t => !selected.has(t.id)); toast(`Deleted ${plural(selected.size, 'ticket')}`); selected.clear(); save(); render(); }
+function exportTickets(){
+  download('tickets.csv', [['Number','Subject','Contact','Email','Status','Priority','Agent','Group','Source','Created','First response','Resolved'],
+    ...filteredTickets().map(t => { const c = contact(t.contactId); return [t.id, t.subject, c?.name, c?.email, STATUS_LABEL[t.status], PRIO_LABEL[t.priority], agentName(t.agent) || '', t.group, SOURCE_LABEL[t.source],
+      new Date(t.created).toISOString(), t.firstRespondedAt ? new Date(t.firstRespondedAt).toISOString() : '', t.resolvedAt ? new Date(t.resolvedAt).toISOString() : '']; })]);
+}
+function newTicket(){
+  modal(`<h2>New ticket</h2><form onsubmit="return submitTicket(event)" class="stack">
+    <label class="field">Contact<select name="contactId" required>${opts([['', 'Choose a contact…'], ...S.contacts.map(c => [c.id, `${c.name} — ${c.email}`])], '')}</select></label>
+    <label class="field">Subject<input name="subject" required maxlength="200"></label>
+    <label class="field">Description<textarea name="body" rows="5" required></textarea></label>
+    <div class="grid3"><label class="field">Priority<select name="priority">${opts(PRIORITIES, 'low')}</select></label>
+      <label class="field">Status<select name="status">${opts(STATUSES, 'open')}</select></label>
+      <label class="field">Agent<select name="agent">${opts([['', 'Unassigned'], ...S.agents.map(a => [a.id, a.name])], '')}</select></label></div>
+    <div class="grid3"><label class="field">Group<select name="group">${opts([['', 'None'], ...S.groups], '')}</select></label>
+      <label class="field">Type<select name="type">${opts(TYPES, 'Question')}</select></label>
+      <label class="field">Source<select name="source">${opts(SOURCES, 'email')}</select></label></div>
+    <div class="actions"><button type="button" class="btn" onclick="closeAll()">Cancel</button><button class="btn primary">Create ticket</button></div></form>`);
+}
+function submitTicket(e){ e.preventDefault(); const t = createTicket(Object.fromEntries(new FormData(e.target))); closeAll(); location.hash = '#/tickets/' + t.id; toast('Ticket #' + t.id + ' created'); return false; }
+
+let composeMode = 'reply';
+function vTicket(id){
+  const t = ticket(id);
+  if (!t) return {title:'<span class="t">Ticket not found</span>', html:`<div class="card empty"><h2>That ticket doesn't exist</h2><p>It may have been deleted.</p><a class="btn" href="#/tickets">Back to tickets</a></div>`};
+  const c = contact(t.contactId), co = company(c?.companyId), now = Date.now();
+  const msgs = t.messages.map(m => { const who = m.kind === 'contact' ? (c?.name || 'Customer') : m.author;
+    return `<div class="msg ${m.kind === 'note' ? 'note' : ''}">${avatar(who)}<div class="grow"><div class="row wrap"><b>${esc(who)}</b>
+      <span class="small muted">${m.kind === 'note' ? 'added a private note' : m.kind === 'agent' ? 'replied' : 'wrote'} · ${fmtDate(m.at)}</span></div><div class="body">${esc(m.body)}</div></div></div>`; }).join('');
+  const due = dueAt(t);
+  const sla = unresolved(t) ? `<div class="badge ${due < now ? 'b-over' : 'b-due'}">${t.firstRespondedAt ? 'Resolution' : 'First response'} ${due < now ? 'overdue by ' + dur(now - due) : 'due in ' + dur(due - now)}</div>` : `<div class="badge b-grey">${STATUS_LABEL[t.status]}</div>`;
+  const others = c ? S.tickets.filter(x => x.contactId === c.id && x.id !== t.id) : [];
+  const html = `<div class="tdetail"><section>
+    <div class="card" style="overflow:hidden"><div class="pad" style="border-bottom:1px solid var(--border)">
+      <div class="row wrap between"><div class="row"><a class="icon-btn" href="#/tickets" aria-label="Back to tickets">${icon('left')}</a><h1 style="font-size:20px">${esc(t.subject)}</h1></div>${sla}</div>
+      <div class="small muted" style="margin:6px 0 0 44px">#${t.id} · via ${SOURCE_LABEL[t.source]} · created ${fmtDate(t.created)}</div></div>
+      ${msgs}</div>
+    <div class="card" style="margin-top:12px">
+      <div class="tabs" role="tablist"><button class="tab ${composeMode === 'reply' ? 'on' : ''}" onclick="setMode('reply')" role="tab">Reply</button><button class="tab ${composeMode === 'note' ? 'on' : ''}" onclick="setMode('note')" role="tab">Private note</button></div>
+      <div class="pad"><textarea id="reply" rows="5" aria-label="Message" placeholder="${composeMode === 'note' ? 'Only your team sees notes' : 'Write your reply to ' + esc(c?.name || 'the customer')}"></textarea>
+        <div class="row between wrap" style="margin-top:10px">
+          ${S.articles.length ? `<select id="ins" style="width:auto;max-width:260px" onchange="insertArticle(this)"><option value="">Insert an article…</option>${opts(S.articles.filter(a => a.status === 'published').map(a => [a.id, a.title]))}</select>` : '<span></span>'}
+          <div class="row"><label class="row small muted">then <select id="after" style="width:auto">${opts([['', 'keep status'], ...STATUSES], composeMode === 'reply' && t.status === 'open' ? 'pending' : '')}</select></label>
+          <button class="btn primary" onclick="sendReply(${t.id})">${composeMode === 'note' ? 'Add note' : 'Send'}</button></div></div></div></div>
+  </section>
+  <aside class="card props"><h3>Properties</h3>
+    <label class="field">Status<select onchange="setT(${t.id},'status',this.value)">${opts(STATUSES, t.status)}</select></label>
+    <label class="field">Priority<select onchange="setT(${t.id},'priority',this.value)">${opts(PRIORITIES, t.priority)}</select></label>
+    <label class="field">Agent<select onchange="setT(${t.id},'agent',this.value)">${opts([['', '— Unassigned'], ...S.agents.map(a => [a.id, a.name])], t.agent || '')}</select></label>
+    <label class="field">Group<select onchange="setT(${t.id},'group',this.value)">${opts([['', 'None'], ...S.groups], t.group)}</select></label>
+    <label class="field">Type<select onchange="setT(${t.id},'type',this.value)">${opts(TYPES, t.type)}</select></label>
+    <hr style="border:0;border-top:1px solid var(--border);width:100%">
+    ${c ? `<div class="row">${avatar(c.name)}<div class="grow"><button class="linkish" onclick="openContact('${c.id}')">${esc(c.name)}</button><div class="small muted">${esc(c.title || '')}${c.title && co ? ' at ' : ''}${esc(co?.name || '')}</div></div></div>
+      <div class="small">${icon('mail', 'style="width:14px;height:14px;vertical-align:-2px"')} ${esc(c.email)}</div>${c.phone ? `<div class="small">${icon('phone', 'style="width:14px;height:14px;vertical-align:-2px"')} ${esc(c.phone)}</div>` : ''}
+      <div class="small muted">${others.length ? `Other tickets: ${others.slice(0, 5).map(o => `<a href="#/tickets/${o.id}">#${o.id}</a>`).join(', ')}` : 'No other tickets from this contact.'}</div>` : '<div class="muted small">The contact for this ticket was deleted.</div>'}
+    <button class="btn danger" style="margin-top:8px;justify-content:center" onclick="deleteTicket(${t.id})">${icon('trash')}Delete ticket</button>
+  </aside></div>`;
+  return {title:`<span class="t">Ticket #${t.id}</span>`, html, doc:'#' + t.id + ' ' + t.subject};
+}
+function setMode(m){ const v = $('#reply').value; composeMode = m; render(); $('#reply').value = v; $('#reply').focus(); }
+function insertArticle(sel){ const a = S.articles.find(a => a.id === sel.value); if (a){ const r = $('#reply'); r.value += (r.value ? '\n\n' : '') + a.title + '\n' + a.body; } sel.value = ''; }
+function sendReply(id){
+  const t = ticket(id), body = $('#reply').value.trim(), after = $('#after').value;
+  if (!body){ $('#reply').focus(); toast('Write something first'); return; }
+  const now = Date.now();
+  t.messages.push({kind:composeMode === 'note' ? 'note' : 'agent', author:agentName(S.me), body, at:now});
+  if (composeMode === 'reply'){ if (!t.firstRespondedAt) t.firstRespondedAt = now; if (!t.agent) t.agent = S.me; }
+  if (after){ t.status = after; t.resolvedAt = unresolved(t) ? null : now; }
+  t.updated = now; save(); render(); toast(composeMode === 'note' ? 'Note added' : 'Reply sent (saved locally — no email is sent in this prototype)');
+}
+function deleteTicket(id){ if (!confirm('Delete ticket #' + id + '? This cannot be undone.')) return; S.tickets = S.tickets.filter(t => t.id !== id); save(); location.hash = '#/tickets'; toast('Ticket deleted'); }
+
+/* ============ contacts & companies ============ */
+function vContacts(){
+  const html = `<div class="listpage nofilter"><div class="list" style="border:0">
+    <div class="toolbar"><div class="searchbox" style="width:min(340px,100%)">${icon('search')}<input type="search" value="${esc(S.ui.cq)}" placeholder="Search name, email, company" aria-label="Search contacts" oninput="S.ui.cq=this.value;drawContacts()"></div>
+      <div class="pager"><button class="btn sm" onclick="exportContacts()">${icon('download')}Export</button>
+      <label class="btn sm" tabindex="0" onkeydown="if(event.key==='Enter')this.click()">${icon('upload')}Import<input type="file" accept=".csv,text/csv" hidden onchange="importContacts(this)"></label>
+      <button class="btn sm primary" onclick="editContact()">${icon('plus')}New contact</button></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Contact</th><th>Title</th><th>Company</th><th>Email</th><th>Phone</th><th>Tickets</th></tr></thead><tbody id="ctbody"></tbody></table></div></div></div>`;
+  return {title:`<span class="t">Contacts</span><span class="count">${S.contacts.length}</span>`, html, after:drawContacts};
+}
+function drawContacts(){
+  const q = S.ui.cq.trim().toLowerCase();
+  const rows = S.contacts.filter(c => !q || (c.name + ' ' + c.email + ' ' + (company(c.companyId)?.name || '')).toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+  $('#ctbody').innerHTML = rows.map(c => `<tr><td class="name"><span class="row">${avatar(c.name, 'sm')}<button class="linkish" onclick="openContact('${c.id}')">${esc(c.name)}</button>${c.tags.includes('vip') ? '<span class="badge b-due">VIP</span>' : ''}</span></td>
+    <td>${esc(c.title) || '<span class="faint">—</span>'}</td><td>${company(c.companyId) ? `<button class="linkish" style="font-weight:400" onclick="openCompany('${c.companyId}')">${esc(company(c.companyId).name)}</button>` : '<span class="faint">—</span>'}</td>
+    <td>${esc(c.email)}</td><td>${esc(c.phone) || '<span class="faint">—</span>'}</td><td>${S.tickets.filter(t => t.contactId === c.id).length}</td></tr>`).join('')
+    || `<tr><td colspan="6"><div class="empty"><h2>No contacts found</h2><p>${q ? 'Try a different search.' : 'Add your first contact or import a CSV.'}</p></div></td></tr>`;
+}
+function openContact(id){
+  const c = contact(id); if (!c) return; const ts = S.tickets.filter(t => t.contactId === id);
+  drawer(`<div class="row" style="margin-bottom:20px">${avatar(c.name)}<div><h2>${esc(c.name)}</h2><div class="muted small">Added ${ago(c.created)}</div></div></div>
+    ${contactForm(c)}
+    <h3 style="margin:24px 0 8px">Tickets (${ts.length})</h3>${ts.map(t => `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--border)"><a href="#/tickets/${t.id}">#${t.id} ${esc(t.subject)}</a><span class="badge b-grey">${STATUS_LABEL[t.status]}</span></div>`).join('') || '<p class="muted">No tickets yet.</p>'}
+    <button class="btn" style="margin-top:12px" onclick="closeAll();newTicket();document.querySelector('[name=contactId]').value='${c.id}'">${icon('plus')}New ticket for this contact</button>`);
+}
+function contactForm(c){
+  return `<form class="stack" onsubmit="return saveContact(event,'${c?.id || ''}')">
+    <label class="field">Full name<input name="name" required value="${esc(c?.name)}"></label>
+    <div class="grid2"><label class="field">Email<input name="email" type="email" required value="${esc(c?.email)}"></label><label class="field">Phone<input name="phone" type="tel" value="${esc(c?.phone)}"></label></div>
+    <div class="grid2"><label class="field">Job title<input name="title" value="${esc(c?.title)}"></label><label class="field">Company<select name="companyId">${opts([['', 'None'], ...S.companies.map(o => [o.id, o.name])], c?.companyId || '')}</select></label></div>
+    <label class="check"><input type="checkbox" name="vip" ${c?.tags?.includes('vip') ? 'checked' : ''}> VIP contact</label>
+    <div class="actions" style="justify-content:space-between">${c ? `<button type="button" class="btn danger" onclick="deleteContact('${c.id}')">${icon('trash')}Delete</button>` : '<span></span>'}
+      <div class="row"><button type="button" class="btn" onclick="closeAll()">Cancel</button><button class="btn primary">${c ? 'Save' : 'Create contact'}</button></div></div></form>`;
+}
+function editContact(){ modal('<h2>New contact</h2>' + contactForm(null)); }
+function saveContact(e, id){
+  e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+  const dupe = S.contacts.find(c => c.email.toLowerCase() === f.email.toLowerCase() && c.id !== id);
+  if (dupe){ toast('Another contact already uses that email'); return false; }
+  const data = {name:f.name.trim(), email:f.email.trim(), phone:f.phone.trim(), title:f.title.trim(), companyId:f.companyId || null, tags:f.vip ? ['vip'] : []};
+  if (id) Object.assign(contact(id), data); else S.contacts.push({id:uid('c'), created:Date.now(), ...data});
+  save(); closeAll(); render(); toast(id ? 'Contact saved' : 'Contact created'); return false;
+}
+function deleteContact(id){ const n = S.tickets.filter(t => t.contactId === id).length;
+  if (!confirm(`Delete this contact?${n ? ` Their ${plural(n, 'ticket')} will be kept without a contact.` : ''}`)) return;
+  S.contacts = S.contacts.filter(c => c.id !== id); S.tickets.forEach(t => { if (t.contactId === id) t.contactId = null; }); save(); closeAll(); render(); toast('Contact deleted'); }
+function exportContacts(){ download('contacts.csv', [['name','email','phone','title','company'], ...S.contacts.map(c => [c.name, c.email, c.phone, c.title, company(c.companyId)?.name || ''])]); }
+// ponytail: naive CSV split — no quoted commas inside cells; use a real parser if imports come from Excel exports with commas in names
+function importContacts(input){
+  const file = input.files[0]; if (!file) return;
+  file.text().then(txt => {
+    const [head, ...lines] = txt.trim().split(/\r?\n/).map(l => l.split(',').map(s => s.trim().replace(/^"|"$/g, '')));
+    const col = n => head.findIndex(h => h.toLowerCase() === n);
+    if (col('email') < 0 || col('name') < 0){ toast('CSV needs at least "name" and "email" columns'); return; }
+    let added = 0, skipped = 0;
+    for (const l of lines){ const email = l[col('email')], name = l[col('name')];
+      if (!email || !name || S.contacts.some(c => c.email.toLowerCase() === email.toLowerCase())){ skipped++; continue; }
+      let coName = col('company') >= 0 ? l[col('company')] : '', co = coName && S.companies.find(o => o.name.toLowerCase() === coName.toLowerCase());
+      if (coName && !co){ co = {id:uid('co'), name:coName, domain:''}; S.companies.push(co); }
+      S.contacts.push({id:uid('c'), name, email, phone:col('phone') >= 0 ? l[col('phone')] || '' : '', title:col('title') >= 0 ? l[col('title')] || '' : '', companyId:co?.id || null, tags:[], created:Date.now()}); added++; }
+    save(); render(); toast(`Imported ${plural(added, 'contact')}${skipped ? `, skipped ${skipped} (duplicate or missing data)` : ''}`);
+  });
+}
+function vCompanies(){
+  const html = `<div class="listpage nofilter"><div class="list" style="border:0"><div class="toolbar"><div class="searchbox" style="width:min(340px,100%)">${icon('search')}<input type="search" placeholder="Search companies" aria-label="Search companies" oninput="drawCompanies(this.value)"></div>
+    <div class="pager"><button class="btn sm primary" onclick="editCompany()">${icon('plus')}New company</button></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Company</th><th>Domain</th><th>Contacts</th><th>Open tickets</th></tr></thead><tbody id="cobody"></tbody></table></div></div></div>`;
+  return {title:`<span class="t">Companies</span><span class="count">${S.companies.length}</span>`, html, after:() => drawCompanies('')};
+}
+function drawCompanies(q){
+  q = q.trim().toLowerCase();
+  $('#cobody').innerHTML = S.companies.filter(o => !q || o.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map(o => { const cs = S.contacts.filter(c => c.companyId === o.id).map(c => c.id);
+    return `<tr><td class="name"><span class="row"><span class="avatar sm" style="background:var(--accent-soft);color:var(--accent)">${icon('companies', 'style="width:15px;height:15px"')}</span><button class="linkish" onclick="openCompany('${o.id}')">${esc(o.name)}</button></span></td>
+      <td>${esc(o.domain) || '<span class="faint">—</span>'}</td><td>${cs.length}</td><td>${S.tickets.filter(t => cs.includes(t.contactId) && unresolved(t)).length}</td></tr>`; }).join('')
+    || `<tr><td colspan="4"><div class="empty"><h2>No companies found</h2></div></td></tr>`;
+}
+function companyForm(o){
+  return `<form class="stack" onsubmit="return saveCompany(event,'${o?.id || ''}')"><label class="field">Name<input name="name" required value="${esc(o?.name)}"></label>
+    <label class="field">Domain<input name="domain" placeholder="example.com" value="${esc(o?.domain)}"></label>
+    <div class="actions" style="justify-content:space-between">${o ? `<button type="button" class="btn danger" onclick="deleteCompany('${o.id}')">${icon('trash')}Delete</button>` : '<span></span>'}
+    <div class="row"><button type="button" class="btn" onclick="closeAll()">Cancel</button><button class="btn primary">${o ? 'Save' : 'Create company'}</button></div></div></form>`;
+}
+function editCompany(){ modal('<h2>New company</h2>' + companyForm(null)); }
+function openCompany(id){ const o = company(id); const cs = S.contacts.filter(c => c.companyId === id);
+  drawer(`<h2 style="margin-bottom:20px">${esc(o.name)}</h2>${companyForm(o)}<h3 style="margin:24px 0 8px">Contacts (${cs.length})</h3>
+    ${cs.map(c => `<div class="row" style="padding:6px 0">${avatar(c.name, 'sm')}<button class="linkish" onclick="openContact('${c.id}')">${esc(c.name)}</button><span class="muted small">${esc(c.email)}</span></div>`).join('') || '<p class="muted">No contacts linked yet.</p>'}`); }
+function saveCompany(e, id){ e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+  if (S.companies.some(o => o.name.toLowerCase() === f.name.trim().toLowerCase() && o.id !== id)){ toast('A company with that name exists'); return false; }
+  if (id) Object.assign(company(id), {name:f.name.trim(), domain:f.domain.trim()}); else S.companies.push({id:uid('co'), name:f.name.trim(), domain:f.domain.trim()});
+  save(); closeAll(); render(); toast('Company saved'); return false; }
+function deleteCompany(id){ if (!confirm('Delete this company? Its contacts are kept.')) return; S.companies = S.companies.filter(o => o.id !== id);
+  S.contacts.forEach(c => { if (c.companyId === id) c.companyId = null; }); save(); closeAll(); render(); toast('Company deleted'); }
+
+/* ============ knowledge base ============ */
+const SUGGESTED = [
+  ['Resetting your password', 'Account', 'Open the sign-in page and choose "Forgot password". Enter the email on your account and we will send a reset link that works for 30 minutes. If the email does not arrive, check your spam folder or ask us to resend it.'],
+  ['Updating your profile details', 'Account', 'Go to Settings → Profile. You can change your name, photo, time zone and notification preferences there. Changes save as soon as you leave each field.'],
+  ['Replacing the logo on your account', 'Account', 'Admins can upload a new logo under Settings → Branding. Use a PNG or SVG at least 256px wide. The new logo appears on your portal and outgoing emails within a few minutes.'],
+  ['Ways to reach our team', 'Getting started', 'Email us, use the chat on our site, or call during working hours. For anything urgent, mention "urgent" in the subject so it is prioritised.'],
+  ['Our emails are landing in spam', 'Troubleshooting', 'Add our sending address to your contacts or safe-sender list. If you use a company mail server, ask your IT team to allow our domain. Marking one message as "not spam" also helps future ones arrive in the inbox.'],
+];
+function vKB(kind, id){
+  if (kind === 'article') return vArticle(id);
+  const head = `<div class="kbhead"><div class="row between wrap"><div><h1>Knowledge base</h1><p class="muted" style="margin:6px 0 0">Self-help articles your customers can read before they write in — and your team can paste into replies.</p></div>
+    ${S.articles.length ? `<a class="btn primary" href="#/kb/article/new">${icon('plus')}New article</a>` : ''}</div></div>`;
+  if (!S.articles.length) return {title:'<span class="t">Knowledge base</span>', html:`<div class="card">${head}<div class="split">
+    <div style="text-align:center"><div class="empty" style="padding:0"><div class="big">${icon('kb')}</div></div><h2>Write your first article</h2><p class="muted">Answer a question once, then point every customer who asks it here.</p><a class="btn primary" href="#/kb/article/new">Create article</a></div>
+    <div class="or">or</div>
+    <div><h2 style="text-align:center">Start from a draft</h2><p class="muted" style="text-align:center">Common topics most support teams need. Edit them to fit.</p>
+      <div class="sugg">${SUGGESTED.map((s, i) => `<div>${icon('file')}<span class="grow">${esc(s[0])}</span><button class="btn sm ghost" onclick="previewSugg(${i})">Preview</button></div>`).join('')}</div>
+      <div style="text-align:center;margin-top:16px"><button class="btn" onclick="useSuggestions()">Add all as drafts</button></div></div></div></div>`};
+  return {title:'<span class="t">Knowledge base</span>', html:`<div class="card">${head}<div class="toolbar"><div class="searchbox" style="width:min(340px,100%)">${icon('search')}<input type="search" value="${esc(S.ui.kq)}" placeholder="Search articles" aria-label="Search articles" oninput="S.ui.kq=this.value;drawKB()"></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Title</th><th>Folder</th><th>Status</th><th>Updated</th></tr></thead><tbody id="kbbody"></tbody></table></div></div>`, after:drawKB};
+}
+function drawKB(){ const q = S.ui.kq.trim().toLowerCase();
+  $('#kbbody').innerHTML = S.articles.filter(a => !q || (a.title + ' ' + a.body).toLowerCase().includes(q)).sort((a, b) => b.updated - a.updated)
+    .map(a => `<tr><td class="name"><a href="#/kb/article/${a.id}" style="color:var(--text)">${esc(a.title)}</a></td><td>${esc(a.folder) || '<span class="faint">—</span>'}</td>
+      <td><span class="badge ${a.status === 'published' ? 'b-live' : 'b-grey'}">${a.status === 'published' ? 'Published' : 'Draft'}</span></td><td class="muted">${ago(a.updated)}</td></tr>`).join('')
+    || '<tr><td colspan="4"><div class="empty"><h2>No articles match</h2></div></td></tr>'; }
+function previewSugg(i){ const [t, f, b] = SUGGESTED[i]; drawer(`<div class="small muted">${esc(f)}</div><h2 style="margin:4px 0 16px">${esc(t)}</h2><p style="white-space:pre-wrap">${esc(b)}</p>
+  <button class="btn primary" onclick="addSugg(${i});closeAll();render()">Add as draft</button>`); }
+function addSugg(i){ const [title, folder, body] = SUGGESTED[i]; if (!S.articles.some(a => a.title === title)) S.articles.push({id:uid('k'), title, folder, body, status:'draft', updated:Date.now()}); save(); }
+function useSuggestions(){ SUGGESTED.forEach((_, i) => addSugg(i)); render(); toast('5 draft articles added'); }
+function vArticle(id){
+  const a = id === 'new' ? null : S.articles.find(x => x.id === id);
+  if (id !== 'new' && !a) return {title:'<span class="t">Article not found</span>', html:'<div class="card empty"><h2>That article does not exist</h2><a class="btn" href="#/kb">Back</a></div>'};
+  const folders = [...new Set(S.articles.map(x => x.folder).filter(Boolean))];
+  return {title:`<a class="icon-btn" href="#/kb" aria-label="Back to knowledge base">${icon('left')}</a><span class="t">${a ? 'Edit article' : 'New article'}</span>`, doc:a?.title || 'New article', html:`<form class="card pad stack" style="max-width:900px" onsubmit="return saveArticle(event,'${a?.id || ''}')">
+    <label class="field">Title<input name="title" required maxlength="160" value="${esc(a?.title)}" style="font-size:18px;font-weight:600"></label>
+    <div class="grid2"><label class="field">Folder<input name="folder" list="folders" value="${esc(a?.folder)}" placeholder="e.g. Billing"><datalist id="folders">${opts(folders)}</datalist></label>
+      <label class="field">Status<select name="status">${opts([['draft', 'Draft — only your team sees it'], ['published', 'Published — visible to customers and the AI agent']], a?.status || 'draft')}</select></label></div>
+    <label class="field">Article<textarea name="body" rows="14" required>${esc(a?.body)}</textarea></label>
+    <div class="actions" style="justify-content:space-between">${a ? `<button type="button" class="btn danger" onclick="deleteArticle('${a.id}')">${icon('trash')}Delete</button>` : '<span></span>'}<div class="row"><a class="btn" href="#/kb">Cancel</a><button class="btn primary">Save article</button></div></div></form>`};
+}
+function saveArticle(e, id){ e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const data = {title:f.title.trim(), folder:f.folder.trim(), status:f.status, body:f.body, updated:Date.now()};
+  if (id) Object.assign(S.articles.find(a => a.id === id), data); else S.articles.push({id:uid('k'), ...data}); save(); location.hash = '#/kb'; toast('Article saved'); return false; }
+function deleteArticle(id){ if (!confirm('Delete this article?')) return; S.articles = S.articles.filter(a => a.id !== id); S.ai.forEach(g => g.knowledge.articles = g.knowledge.articles.filter(x => x !== id)); save(); location.hash = '#/kb'; toast('Article deleted'); }
+
+/* ============ AI agent studio ============ */
+const STEP_TYPES = {collect:['Ask for information', 'collect', '#e3f4f7', '#137a8a'], api:['Call an external system', 'api', '#fff1e3', '#b45f10'],
+  cond:['Branch on a condition', 'cond', '#ecebfb', '#5145b8'], respond:['Send a message', 'respond', '#e4eefc', '#2f5aa8'], handoff:['Hand over to a person', 'handoff', '#e5f5ec', '#1b7f50']};
+const TEMPLATES = [
+  ['Order status', 'When a customer asks where their order is', 'Customer asks where their order or delivery is', [['collect', 'What is your order number?'], ['api', 'Fetch tracking from the shipping provider'], ['respond', 'Here is the latest on your delivery.']]],
+  ['Cancel subscription', 'When a customer wants to stop their plan', 'Customer wants to cancel their subscription or plan', [['collect', 'Could you tell us why you are leaving?'], ['respond', 'Your plan will end at the close of this billing period.']]],
+  ['Update shipping address', 'When a customer needs to change where an order goes', 'Customer needs to change their delivery address', [['collect', 'What is the order number and the new address?'], ['cond', 'Has the order already shipped?'], ['respond', 'Done — your address is updated.']]],
+  ['Reset password', 'When a customer cannot sign in', 'Customer forgot their password or cannot sign in', [['respond', 'Use "Forgot password" on the sign-in page. The link lasts 30 minutes.']]],
+  ['Invoice copy', 'When a customer needs an invoice resent', 'Customer needs a copy of an invoice or receipt', [['collect', 'Which month is the invoice for?'], ['api', 'Look up the invoice in billing'], ['respond', 'Your invoice is on its way to your email.']]],
+  ['Talk to a person', 'When a customer asks for a human', 'Customer asks to speak with a human or agent', [['handoff', 'Connecting you with our team.']]],
+];
+function newAgent(){ const g = {id:uid('g'), name:'New agent', active:false, context:'', instructions:'', knowledge:{urls:[], files:[], articles:[], qas:[]}, workflows:[],
+  config:{languages:['English'], tone:'Friendly', length:'Short', fallback:"Sorry, I don't know that yet.", handoffAfter:2, handoffMsg:'Let me get someone from our team.', displayName:'Assistant', avatar:'🤖'}, channels:{web:false}};
+  S.ai.push(g); save(); location.hash = `#/ai/${g.id}/overview`; }
+function vAI(id, sec = 'overview', wf){
+  if (!id) return {title:'<span class="t">AI agents</span>', html:`<div class="card pad"><div class="row between wrap" style="margin-bottom:20px"><div><h1>AI agents</h1><p class="muted" style="margin:6px 0 0">Assistants that answer customers from your knowledge, run workflows and hand over to your team.</p></div><button class="btn primary" onclick="newAgent()">${icon('plus')}New AI agent</button></div>
+    <div class="agents">${S.ai.map(g => `<a class="card agentcard" href="#/ai/${g.id}/overview"><div class="row"><div class="face">${esc(g.config.avatar)}</div><div><h3>${esc(g.name)}</h3><span class="badge ${g.active ? 'b-live' : 'b-grey'}">${g.active ? 'Active' : 'Inactive'}</span></div></div>
+      <p class="small muted" style="margin:14px 0 0">${plural(g.workflows.length, 'workflow')} · ${plural(knowledgeCount(g), 'knowledge source')}</p></a>`).join('')}</div></div>`};
+  const g = aiAgent(id); if (!g) return {title:'AI agents', html:'<div class="card empty"><h2>Agent not found</h2><a class="btn" href="#/ai">Back</a></div>'};
+  if (sec === 'workflows' && wf) return vBuilder(g, wf);
+  const item = (s, label, ic, sub) => `<a href="#/ai/${g.id}/${s}" class="${sub ? 'sub' : ''} ${sec === s ? 'on' : ''}">${ic ? icon(ic) : ''}${label}</a>`;
+  const nav = `<nav class="ainav" aria-label="Agent sections"><div class="who"><div class="face">${esc(g.config.avatar)}</div><h3 style="margin-top:10px">${esc(g.name)}</h3><span class="badge ${g.active ? 'b-live' : 'b-grey'}">● ${g.active ? 'Active' : 'Inactive'}</span></div>
+    ${item('overview', 'Overview', 'eye')}<div class="grp">${icon('layers')}Build</div>${item('knowledge', 'Knowledge', '', 1)}${item('workflows', 'Workflows', '', 1)}${item('instructions', 'Instructions', '', 1)}${item('config', 'Configuration', '', 1)}
+    ${item('test', 'Test', 'flask')}${item('deploy', 'Deploy', 'rocket')}<a href="#/ai" style="margin-top:auto" class="small muted">${icon('left')}All agents</a></nav>`;
+  const body = ({overview:aiOverview, knowledge:aiKnowledge, workflows:aiWorkflows, instructions:aiInstructions, config:aiConfig, test:aiTest, deploy:aiDeploy}[sec] || aiOverview)(g);
+  return {title:`<a href="#/ai" class="t" style="color:var(--accent)">AI agents</a>`, doc:g.name, html:`<div class="ai">${nav}<div class="aibody">${body.html || body}</div></div>`, after:body.after};
+}
+const knowledgeCount = g => g.knowledge.urls.length + g.knowledge.files.length + g.knowledge.articles.length + g.knowledge.qas.length;
+function aiOverview(g){
+  const steps = [['Describe your business', !!g.context.trim(), 'instructions'], ['Write instructions', !!g.instructions.trim(), 'instructions'], ['Add knowledge', knowledgeCount(g) > 0, 'knowledge'],
+    ['Publish a workflow', g.workflows.some(w => w.status === 'live'), 'workflows'], ['Turn on a channel', !!g.channels.web, 'deploy']];
+  const done = steps.filter(s => s[1]).length;
+  return `<div class="row between wrap"><h1>Overview</h1><label class="row"><input type="checkbox" ${g.active ? 'checked' : ''} onchange="aiAgent('${g.id}').active=this.checked;save();render()"> Agent is active</label></div>
+    <p class="lead">Name it, check what's set up, and finish the rest.</p>
+    <label class="field" style="max-width:420px">Agent name<input value="${esc(g.name)}" onchange="aiAgent('${g.id}').name=this.value.trim()||'Untitled agent';save();render()"></label>
+    <div class="grid3" style="margin:20px 0;max-width:900px">
+      <div class="card pad"><div class="muted small">Knowledge sources</div><div style="font-size:26px;font-weight:700">${knowledgeCount(g)}</div></div>
+      <div class="card pad"><div class="muted small">Live workflows</div><div style="font-size:26px;font-weight:700">${g.workflows.filter(w => w.status === 'live').length}<span class="muted" style="font-size:14px;font-weight:400"> / ${g.workflows.length}</span></div></div>
+      <div class="card pad"><div class="muted small">Setup</div><div style="font-size:26px;font-weight:700">${done}/${steps.length}</div></div></div>
+    <div class="card pad" style="max-width:900px"><h3 style="margin-bottom:8px">Setup checklist</h3>${steps.map(([l, ok, s]) => `<div class="check"><span class="ok ${ok ? 'y' : 'n'}">${ok ? icon('check', 'style="width:14px;height:14px"') : ''}</span><span class="grow">${l}</span>${ok ? '' : `<a href="#/ai/${g.id}/${s}">Set up →</a>`}</div>`).join('')}
+    <button class="btn danger sm" style="margin-top:16px" onclick="if(confirm('Delete this AI agent?')){S.ai=S.ai.filter(x=>x.id!=='${g.id}');save();location.hash='#/ai'}">${icon('trash')}Delete agent</button></div>`;
+}
+let kTab = 'qas';
+function aiKnowledge(g){
+  const k = g.knowledge, tabs = [['urls', 'Web pages', 'link'], ['files', 'Files', 'file'], ['articles', 'KB articles', 'kb'], ['qas', 'Q&As', 'qa']];
+  let body = '';
+  const rm = (list, i) => `<button class="icon-btn" aria-label="Remove" onclick="aiAgent('${g.id}').knowledge.${list}.splice(${i},1);save();render()">${icon('trash')}</button>`;
+  if (kTab === 'urls') body = `<p class="muted small">Pages are saved as references. Reading their content needs a crawler, which this prototype doesn't include.</p>
+    <form class="row" style="max-width:700px" onsubmit="event.preventDefault();const v=this.u.value.trim();if(v){aiAgent('${g.id}').knowledge.urls.push(v);save();render()}"><input name="u" type="url" required placeholder="https://help.example.com/returns" aria-label="Page address"><button class="btn primary">Add</button></form>
+    ${k.urls.map((u, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--border);max-width:700px">${icon('link')}<span class="grow">${esc(u)}</span>${rm('urls', i)}</div>`).join('')}`;
+  if (kTab === 'files') body = `<p class="muted small">PDF, DOCX or TXT up to 10 MB. Files are listed here only — their text isn't extracted in this prototype.</p>
+    <label class="btn" tabindex="0" onkeydown="if(event.key==='Enter')this.click()">${icon('upload')}Choose files<input type="file" multiple accept=".pdf,.docx,.txt" hidden onchange="addFiles('${g.id}',this)"></label>
+    ${k.files.map((f, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--border);max-width:700px">${icon('file')}<span class="grow">${esc(f.name)}</span><span class="small muted">${Math.ceil(f.size / 1024)} KB</span>${rm('files', i)}</div>`).join('')}`;
+  if (kTab === 'articles'){ const pub = S.articles.filter(a => a.status === 'published');
+    body = pub.length ? `<p class="muted small">Pick which published articles the agent may answer from.</p>${pub.map(a => `<label class="check" style="max-width:700px;border-bottom:1px solid var(--border)"><input type="checkbox" ${k.articles.includes(a.id) ? 'checked' : ''} onchange="toggleKA('${g.id}','${a.id}',this.checked)"><span class="grow">${esc(a.title)}</span><span class="small muted">${esc(a.folder)}</span></label>`).join('')}`
+      : `<div class="empty"><div class="big">${icon('kb')}</div><h2>No published articles yet</h2><p>Publish articles in the knowledge base, then pick them here.</p><a class="btn" href="#/kb">Open knowledge base</a></div>`; }
+  if (kTab === 'qas') body = `<form class="card pad stack" style="max-width:700px" onsubmit="return addQA(event,'${g.id}')"><label class="field">Question<input name="q" required placeholder="Do you ship internationally?"></label>
+    <label class="field">Answer<textarea name="a" rows="3" required></textarea></label><div><button class="btn primary">Add Q&A</button></div></form>
+    ${k.qas.map((x, i) => `<div class="card pad" style="max-width:700px;margin-top:10px"><div class="row between"><b>${esc(x.q)}</b>${rm('qas', i)}</div><p class="muted" style="margin:6px 0 0;white-space:pre-wrap">${esc(x.a)}</p></div>`).join('')}`;
+  return `<h1>Knowledge</h1><p class="lead">What your agent can draw on when it answers.</p>
+    <div class="pills" role="tablist">${tabs.map(([t, l, ic]) => `<button class="pill ${kTab === t ? 'on' : ''}" role="tab" onclick="kTab='${t}';render()">${icon(ic)}${l}${k[t].length ? ` (${k[t].length})` : ''}</button>`).join('')}</div><div class="stack">${body}</div>`;
+}
+function addFiles(id, input){ const g = aiAgent(id); let skipped = 0;
+  for (const f of input.files){ if (f.size > 10 * 1024 * 1024){ skipped++; continue; } g.knowledge.files.push({name:f.name, size:f.size}); }
+  save(); render(); if (skipped) toast(`${plural(skipped, 'file')} over 10 MB skipped`); }
+function toggleKA(id, aid, on){ const k = aiAgent(id).knowledge; k.articles = k.articles.filter(x => x !== aid); if (on) k.articles.push(aid); save(); }
+function addQA(e, id){ e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); aiAgent(id).knowledge.qas.push({q:f.q.trim(), a:f.a.trim()}); save(); render(); toast('Q&A added'); return false; }
+
+function aiWorkflows(g){
+  return {html:`<h1>Workflows</h1><p class="lead">Step-by-step playbooks the agent follows when a conversation matches a trigger.</p>
+    <div class="row between wrap" style="margin-bottom:16px;max-width:1100px"><div class="searchbox" style="width:min(380px,100%)">${icon('search')}<input type="search" placeholder="Search workflows" aria-label="Search workflows" oninput="drawWF('${g.id}',this.value)"></div>
+      <button class="btn primary" onclick="wfLibrary('${g.id}')">${icon('plus')}Add workflow</button></div>
+    <div class="card tablewrap" style="max-width:1100px"><table><thead><tr><th>Workflow</th><th>Steps</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="wfbody"></tbody></table></div>`, after:() => drawWF(g.id, '')};
+}
+function drawWF(id, q){ const g = aiAgent(id); q = q.trim().toLowerCase();
+  $('#wfbody').innerHTML = g.workflows.filter(w => !q || (w.name + ' ' + w.desc).toLowerCase().includes(q)).map(w => `<tr><td><a href="#/ai/${g.id}/workflows/${w.id}" style="color:var(--text);font-weight:600">${esc(w.name)}</a><div class="small muted">${esc(w.desc)}</div></td>
+    <td>${w.steps.length}</td><td><span class="badge ${w.status === 'live' ? 'b-live' : 'b-grey'}">${w.status === 'live' ? 'Live' : 'Draft'}</span></td><td class="muted">${new Date(w.created).toLocaleDateString()}</td>
+    <td><button class="icon-btn" aria-label="Delete workflow" onclick="if(confirm('Delete this workflow?')){aiAgent('${g.id}').workflows=aiAgent('${g.id}').workflows.filter(x=>x.id!=='${w.id}');save();render()}">${icon('trash')}</button></td></tr>`).join('')
+    || `<tr><td colspan="5"><div class="empty"><div class="big">${icon('layers')}</div><h2>No workflows yet</h2><p>Start from a template or build one from scratch.</p></div></td></tr>`; }
+function wfLibrary(id){ const g = aiAgent(id);
+  drawer(`<h2 style="margin-bottom:20px">Add workflow</h2>
+    <button class="opt" onclick="addWF('${id}',-1)"><span class="ic">${icon('plus')}</span><span class="grow"><b>Start from scratch</b><br><span class="small muted">Write the trigger and add each step yourself.</span></span>${icon('right')}</button>
+    <h3 style="margin:28px 0 12px">Or start from a template</h3>
+    ${TEMPLATES.map((t, i) => { const has = g.workflows.some(w => w.name === t[0]);
+      return `<div class="card pad" style="margin-bottom:10px"><div class="row between"><b>${esc(t[0])}</b>${has ? `<span class="badge b-live">${icon('check', 'style="width:13px;height:13px"')}Added</span>` : `<button class="btn sm" onclick="addWF('${id}',${i})">Use</button>`}</div><div class="small muted" style="margin-top:4px">${esc(t[1])} · ${plural(t[3].length, 'step')}</div></div>`; }).join('')}`); }
+function addWF(id, i){ const g = aiAgent(id), t = TEMPLATES[i];
+  const w = {id:uid('w'), name:t ? t[0] : 'Untitled workflow — ' + new Date().toLocaleDateString(), desc:t ? t[1] : '', status:'draft', created:Date.now(), trigger:t ? t[2] : '', steps:t ? t[3].map(([type, text]) => ({type, text})) : []};
+  g.workflows.push(w); save(); closeAll(); location.hash = `#/ai/${id}/workflows/${w.id}`; }
+
+let zoom = 1, addAt = null;
+function vBuilder(g, wfId){
+  const w = g.workflows.find(x => x.id === wfId);
+  if (!w) return {title:'Workflow', html:`<div class="card empty"><h2>Workflow not found</h2><a class="btn" href="#/ai/${g.id}/workflows">Back</a></div>`};
+  const ref = `aiAgent('${g.id}').workflows.find(x=>x.id==='${w.id}')`;
+  const plus = i => `<div class="link"></div><button class="addstep" aria-label="Add a step here" onclick="addAt=${i};event.stopPropagation();openMenu(event,stepMenu('${g.id}','${w.id}'))">${icon('plus', 'style="width:14px;height:14px"')}</button>${i < w.steps.length ? '<div class="link"></div>' : ''}`;
+  const nodes = w.steps.map((s, i) => { const [label, ic, bg, fg] = STEP_TYPES[s.type];
+    return `<div class="node"><span class="ic" style="background:${bg};color:${fg}">${icon(ic)}</span><div class="grow"><div class="row between"><span class="small muted" style="font-weight:600">${i + 1}. ${label}</span>
+      <button class="icon-btn" style="width:28px;height:28px" aria-label="Remove step" onclick="${ref}.steps.splice(${i},1);save();render()">${icon('x', 'style="width:15px;height:15px"')}</button></div>
+      <textarea rows="2" aria-label="Step ${i + 1} text" oninput="${ref}.steps[${i}].text=this.value;save()">${esc(s.text)}</textarea></div></div>${plus(i + 1)}`; }).join('');
+  return {title:`<a href="#/ai/${g.id}/workflows" class="t" style="color:var(--accent)">${esc(g.name)}</a>`, doc:w.name, html:`<div class="card" style="overflow:hidden">
+    <div class="row wrap" style="padding:14px 20px;border-bottom:1px solid var(--border)"><a class="icon-btn bordered" href="#/ai/${g.id}/workflows" aria-label="Back to workflows">${icon('left')}</a>
+      <input value="${esc(w.name)}" aria-label="Workflow name" style="max-width:420px;font-weight:600;font-size:16px;border-color:transparent" onchange="${ref}.name=this.value.trim()||'Untitled workflow';save()">
+      <span class="badge ${w.status === 'live' ? 'b-live' : 'b-grey'}">● ${w.status === 'live' ? 'Live' : 'Draft'}</span><span class="grow"></span>
+      <button class="btn ${w.status === 'live' ? '' : 'primary'}" onclick="publishWF('${g.id}','${w.id}')">${w.status === 'live' ? 'Move to draft' : 'Publish'}</button></div>
+    <div class="canvas"><div class="flow" style="transform:scale(${zoom})">
+      <div class="node"><span class="ic" style="background:#fde9e6;color:#c0453a">${icon('spark')}</span><div class="grow"><div class="small muted" style="font-weight:600">Start when the customer…</div>
+        <textarea rows="2" aria-label="Trigger" placeholder="e.g. asks to cancel their subscription" oninput="${ref}.trigger=this.value;save()">${esc(w.trigger)}</textarea></div></div>
+      ${plus(0)}${nodes}</div>
+      <div class="zoombar"><button class="icon-btn" aria-label="Zoom out" onclick="zoom=Math.max(.5,zoom-.1);render()">${icon('zout')}</button><b style="min-width:44px;text-align:center">${Math.round(zoom * 100)}%</b><button class="icon-btn" aria-label="Zoom in" onclick="zoom=Math.min(1.5,zoom+.1);render()">${icon('zin')}</button><button class="btn sm ghost" onclick="zoom=1;render()">Reset</button></div></div></div>`};
+}
+function stepMenu(gid, wid){ return `<div class="hdr">Add a step</div>` + Object.entries(STEP_TYPES).map(([k, [label, ic, bg, fg]]) => `<button onclick="insertStep('${gid}','${wid}','${k}')"><span class="ic" style="width:26px;height:26px;border-radius:6px;display:grid;place-items:center;background:${bg};color:${fg}">${icon(ic, 'style="width:15px;height:15px"')}</span>${label}</button>`).join(''); }
+function insertStep(gid, wid, type){ const w = aiAgent(gid).workflows.find(x => x.id === wid); w.steps.splice(addAt ?? w.steps.length, 0, {type, text:''}); save(); $('#menu').hidden = true; render();
+  document.querySelectorAll('.node textarea')[(addAt ?? 0) + 1]?.focus(); }
+function publishWF(gid, wid){ const w = aiAgent(gid).workflows.find(x => x.id === wid);
+  if (w.status !== 'live' && (!w.trigger.trim() || !w.steps.length || w.steps.some(s => !s.text.trim()))){ toast('Add a trigger and fill in every step before publishing'); return; }
+  w.status = w.status === 'live' ? 'draft' : 'live'; save(); render(); toast(w.status === 'live' ? 'Workflow is live' : 'Workflow moved to draft'); }
+
+function aiInstructions(g){
+  const box = (key, title, hint, ph) => `<h2 style="margin-top:28px">${title}</h2><p class="small muted" style="margin:4px 0 10px">${hint}</p>
+    <div class="charbox"><textarea id="ins-${key}" maxlength="500" placeholder="${ph}" oninput="insChanged('${g.id}','${key}')">${esc(g[key])}</textarea>
+    <div class="foot"><button class="btn primary sm" id="save-${key}" disabled onclick="aiAgent('${g.id}').${key}=$('#ins-${key}').value;save();insChanged('${g.id}','${key}');toast('Saved')">Save</button>
+    <button class="btn sm ghost" id="disc-${key}" disabled onclick="$('#ins-${key}').value=aiAgent('${g.id}').${key};insChanged('${g.id}','${key}')">Discard</button><span class="grow"></span><span class="small muted" id="n-${key}">${g[key].length}/500</span></div></div>`;
+  return `<h1>Instructions</h1><p class="lead" style="margin-bottom:0">Tell the agent who you are and how it should behave.</p>
+    ${box('context', 'Your business', 'What you sell, who your customers are, and what they usually ask about.', 'e.g. We run an online plant shop. Most questions are about delivery times, plant care and returns.')}
+    ${box('instructions', 'Rules and tone', 'Guidance it follows in every conversation.', 'e.g. Keep answers under four sentences. Never promise a refund — say the team will review it.')}`;
+}
+function insChanged(id, key){ const v = $('#ins-' + key).value, dirty = v !== aiAgent(id)[key];
+  $('#n-' + key).textContent = v.length + '/500'; $('#save-' + key).disabled = !dirty; $('#disc-' + key).disabled = !dirty; }
+
+function aiConfig(g){
+  const c = g.config, card = (k, ic, t, d) => `<button class="opt" onclick="cfg('${g.id}','${k}')"><span class="ic">${icon(ic)}</span><span class="grow"><b style="font-size:15px">${t}</b><br><span class="small muted">${d}</span></span>${icon('arrow')}</button>`;
+  return `<h1>Configuration</h1><p class="lead">How the agent talks, when it gives up, and who customers think they're talking to.</p>
+    ${card('lang', 'globe', 'Languages', c.languages.join(', '))}${card('tone', 'tone', 'Conversation style', `${c.tone} tone · ${c.length.toLowerCase()} answers`)}
+    ${card('handoff', 'handoff', 'Handover to your team', `After ${plural(+c.handoffAfter, 'unanswered question')}`)}${card('identity', 'id', 'Name and avatar', `${c.avatar} ${c.displayName}`)}`;
+}
+function cfg(id, k){ const c = aiAgent(id).config;
+  const forms = {
+    lang:['Languages', `<p class="muted small">Pick which languages the agent should reply in.</p>${['English','Hindi','Spanish','French','German','Arabic','Portuguese'].map(l => `<label class="check"><input type="checkbox" name="languages" value="${l}" ${c.languages.includes(l) ? 'checked' : ''}> ${l}</label>`).join('')}`],
+    tone:['Conversation style', `<label class="field">Tone<select name="tone">${opts(['Friendly','Professional','Casual','Formal'], c.tone)}</select></label><label class="field">Answer length<select name="length">${opts(['Short','Medium','Detailed'], c.length)}</select></label>
+      <label class="field">When it doesn't know<textarea name="fallback" rows="3" required>${esc(c.fallback)}</textarea></label>`],
+    handoff:['Handover to your team', `<label class="field">Hand over after this many unanswered questions<input name="handoffAfter" type="number" min="1" max="10" required value="${c.handoffAfter}"></label>
+      <label class="field">Message shown on handover<textarea name="handoffMsg" rows="3" required>${esc(c.handoffMsg)}</textarea></label><p class="small muted">A handover creates a ticket in your queue with the chat transcript.</p>`],
+    identity:['Name and avatar', `<label class="field">Name customers see<input name="displayName" required maxlength="40" value="${esc(c.displayName)}"></label><label class="field">Avatar (an emoji)<input name="avatar" required maxlength="4" value="${esc(c.avatar)}"></label>`]};
+  const [t, f] = forms[k];
+  drawer(`<h2 style="margin-bottom:20px">${t}</h2><form class="stack" onsubmit="return saveCfg(event,'${id}','${k}')">${f}<div class="actions"><button type="button" class="btn" onclick="closeAll()">Cancel</button><button class="btn primary">Save</button></div></form>`); }
+function saveCfg(e, id, k){ e.preventDefault(); const fd = new FormData(e.target), c = aiAgent(id).config;
+  if (k === 'lang'){ const l = fd.getAll('languages'); if (!l.length){ toast('Pick at least one language'); return false; } c.languages = l; }
+  else for (const [key, v] of fd) c[key] = key === 'handoffAfter' ? Math.max(1, +v) : String(v).trim();
+  save(); closeAll(); render(); toast('Saved'); return false; }
+
+/* --- test chat: naive matcher --- */
+// ponytail: word-overlap matching stands in for a real model; swap botAnswer() for an LLM/RAG call once there's a backend
+const STOP = new Set('the and for you your how can what with this that are was our from have does did not any about when where who why will would could should there their them they into out get got just also than then its it\'s customer customers ask asks wants want need needs'.split(' '));
+const words = s => new Set((s.toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter(w => !STOP.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, '')));
+function score(q, text){ const a = words(q), b = words(text); let n = 0; for (const w of a) if (b.has(w)) n++; return n; }
+function botAnswer(g, q){
+  const k = g.knowledge, cands = [];
+  g.workflows.filter(w => w.status === 'live').forEach(w => cands.push({s:score(q, w.trigger) * 1.2, kind:'wf', w}));
+  k.qas.forEach(x => cands.push({s:score(q, x.q), kind:'text', text:x.a}));
+  S.articles.filter(a => k.articles.includes(a.id) && a.status === 'published').forEach(a => cands.push({s:score(q, a.title) + score(q, a.body) * .3, kind:'text', text:a.body, src:a.title}));
+  const best = cands.sort((a, b) => b.s - a.s)[0];
+  if (!best || best.s < 1) return null;
+  if (best.kind === 'text') return [best.text + (best.src ? `\n\nSource: ${best.src}` : '')];
+  return [`(workflow “${best.w.name}”)`, ...best.w.steps.map(s => s.type === 'collect' ? s.text : s.type === 'respond' ? s.text : s.type === 'handoff' ? 'HANDOFF:' + s.text
+    : s.type === 'api' ? `(would run: ${s.text})` : `(checks: ${s.text})`)];
+}
+let chats = {};
+function aiTest(g){
+  const c = chats[g.id] ||= {log:[{who:'bot', text:`Hi, I'm ${g.config.displayName}. How can I help?`}], misses:0, handed:false};
+  return {html:`<div class="row between wrap"><h1>Test</h1><button class="btn sm" onclick="delete chats['${g.id}'];render()">Restart chat</button></div>
+    <p class="lead">Chat with your agent before customers do. It uses live workflows, Q&As and the KB articles you picked.</p>
+    <div class="chat"><div class="chatlog" id="chatlog" aria-live="polite">${c.log.map(m => `<div class="bub ${m.who}">${esc(m.text)}</div>`).join('')}</div>
+    <form class="chatin" onsubmit="return chatSend(event,'${g.id}')"><input name="m" autocomplete="off" placeholder="${c.handed ? 'Handed over — restart to test again' : 'Type a customer message…'}" aria-label="Message" ${c.handed ? 'disabled' : ''}><button class="btn primary" ${c.handed ? 'disabled' : ''}>Send</button></form></div>`,
+    after:() => { const l = $('#chatlog'); l.scrollTop = l.scrollHeight; $('.chatin input')?.focus(); }};
+}
+function chatSend(e, id){
+  e.preventDefault(); const g = aiAgent(id), c = chats[id], q = e.target.m.value.trim(); if (!q) return false;
+  c.log.push({who:'me', text:q});
+  const ans = botAnswer(g, q);
+  let handoff = false;
+  if (!ans){ c.misses++; if (c.misses >= g.config.handoffAfter) handoff = g.config.handoffMsg; else c.log.push({who:'bot', text:g.config.fallback}); }
+  else { c.misses = 0; for (const a of ans){ if (a.startsWith('HANDOFF:')) handoff = a.slice(8); else c.log.push({who:a.startsWith('(') ? 'sys' : 'bot', text:a}); } }
+  if (handoff){
+    c.log.push({who:'bot', text:handoff}); c.handed = true;
+    let v = S.contacts.find(x => x.email === 'webchat-visitor@local'); if (!v){ v = {id:uid('c'), name:'Web chat visitor', email:'webchat-visitor@local', phone:'', title:'', companyId:null, tags:[], created:Date.now()}; S.contacts.push(v); }
+    const firstQ = c.log.find(m => m.who === 'me')?.text || 'Chat';
+    const t = createTicket({subject:'Chat handover: ' + firstQ.slice(0, 80), contactId:v.id, source:'chat', priority:'medium',
+      body:c.log.map(m => `${m.who === 'me' ? 'Customer' : m.who === 'bot' ? g.config.displayName : '·'}: ${m.text}`).join('\n')});
+    c.log.push({who:'sys', text:`Ticket #${t.id} created in your queue`});
+  }
+  render(); return false;
+}
+function aiDeploy(g){
+  const ch = [['web', 'chat', 'Website chat widget', 'Add a chat bubble to your site with one script tag.'], ['whatsapp', 'phone', 'WhatsApp', 'Answer messages on your business number.'],
+    ['instagram', 'camera', 'Instagram', 'Reply to direct messages.'], ['facebook', 'people', 'Facebook Messenger', 'Reply to page messages.']];
+  return `<h1>Deploy</h1><p class="lead">Where customers can reach this agent.</p>
+    ${ch.map(([k, ic, t, d]) => `<button class="opt" onclick="deployCh('${g.id}','${k}','${t}')"><span class="ic">${icon(ic)}</span><span class="grow"><b style="font-size:15px">${t}</b><br><span class="small muted">${d}</span></span>
+      ${g.channels[k] ? '<span class="badge b-live">On</span>' : '<span class="badge b-grey">Off</span>'}${icon('arrow')}</button>`).join('')}`;
+}
+function deployCh(id, k, t){ const g = aiAgent(id);
+  if (k !== 'web') return drawer(`<h2>${t}</h2><p class="muted" style="margin-top:12px">Connecting ${t} needs a business account with that platform, API credentials and a server to receive messages. That's outside this front-end prototype — it's the next step once there's a backend.</p><button class="btn" onclick="closeAll()">Got it</button>`);
+  drawer(`<h2>Website chat widget</h2><label class="check" style="margin:16px 0"><input type="checkbox" ${g.channels.web ? 'checked' : ''} onchange="aiAgent('${id}').channels.web=this.checked;save();render()"> Widget is on</label>
+    <p class="muted small">Paste this before the closing &lt;/body&gt; tag on your site. (The script host is a placeholder until there's a backend to serve it.)</p>
+    <pre class="code">&lt;script src="https://YOUR-DOMAIN/widget.js"\n        data-agent="${esc(id)}" defer&gt;&lt;/script&gt;</pre>`); }
+
+/* ============ self-check: open index.html?selftest and read the console ============ */
+function selftest(){
+  const ok = (c, m) => { if (!c) throw new Error('SELFTEST FAIL: ' + m); };
+  const now = new Date(2026, 0, 10, 12).getTime();
+  const mk = o => ({status:'open', agent:null, firstRespondedAt:null, frDue:now + HOUR, resDue:now + 3 * DAY, created:now - HOUR, ...o});
+  const ts = [mk({}), mk({frDue:now - HOUR}), mk({status:'pending', agent:'a1'}), mk({status:'resolved'}), mk({firstRespondedAt:now - 2*HOUR, frDue:now - HOUR})];
+  const m = metrics(ts, now);
+  ok(m.unresolved === 4, 'unresolved'); ok(m.overdue === 1, 'overdue (responded ticket must use resolution due)');
+  ok(m.dueToday === 2, 'due today'); ok(m.open === 3 && m.pending === 1, 'open/pending'); ok(m.unassigned === 3, 'unassigned');
+  ok(matchView(ts[1], 'overdue', now) && !matchView(ts[4], 'overdue', now), 'overdue view');
+  ok(score('how do I reset my password', 'Resetting your password') >= 1, 'stemmed match');
+  ok(score('what time is it', 'Refund request for order') === 0, 'no false match');
+  const g = {knowledge:{qas:[{q:'How long does a refund take?', a:'5-7 days'}], articles:[], urls:[], files:[]}, workflows:[]};
+  ok(botAnswer(g, 'when will my refund arrive')?.[0] === '5-7 days', 'qa answer'); ok(botAnswer(g, 'hello there') === null, 'fallback');
+  console.log('SELFTEST OK');
+}
+
+if (location.search.includes('selftest')) selftest();
+save(); render();
+</script>
+</body>
+</html>

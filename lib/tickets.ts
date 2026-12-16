@@ -1,0 +1,126 @@
+// Ticket rules shared by the API and the UI (no server imports here).
+
+export const STATUSES = ["new", "open", "pending", "resolved", "closed"] as const;
+export const UNRESOLVED = ["new", "open", "pending"] as const;
+export const PRIORITIES = ["low", "medium", "high", "urgent"] as const;
+export const CHANNELS = ["email", "portal", "widget", "chat", "phone", "facebook", "instagram", "whatsapp", "shopify"] as const;
+export type Status = (typeof STATUSES)[number];
+export type Priority = (typeof PRIORITIES)[number];
+
+export const VIEWS: Record<string, string> = {
+  unresolved: "Unresolved tickets",
+  overdue: "Overdue tickets",
+  duetoday: "Due today",
+  unassigned: "Unassigned tickets",
+  mine: "My tickets",
+  new: "New tickets",
+  open: "Open tickets",
+  pending: "On hold tickets",
+  resolved: "Resolved tickets",
+  closed: "Closed tickets",
+  all: "All tickets",
+};
+
+export const SORTS: Record<string, string> = {
+  created: "Date created",
+  updated: "Last updated",
+  priority: "Priority",
+  due: "Due soonest",
+};
+
+export const PER_PAGE = 30;
+
+export const isUnresolved = (s: string) => (UNRESOLVED as readonly string[]).includes(s);
+
+type DueFields = {
+  status: string;
+  first_responded_at: string | null;
+  first_response_due_at: string | null;
+  resolution_due_at: string | null;
+  resolved_at?: string | null;
+};
+
+/** The deadline that matters now: first response until someone replies, then resolution. */
+export const activeDue = (t: DueFields) => (t.first_responded_at ? t.resolution_due_at : t.first_response_due_at);
+
+export function isOverdue(t: DueFields, now = Date.now()) {
+  const due = activeDue(t);
+  return isUnresolved(t.status) && !!due && new Date(due).getTime() < now;
+}
+
+export function duration(ms: number): string {
+  ms = Math.abs(ms);
+  const p = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  if (ms < 3_600_000) return p(Math.max(1, Math.round(ms / 60_000)), "minute");
+  if (ms < 86_400_000) return p(Math.round(ms / 3_600_000), "hour");
+  return p(Math.round(ms / 86_400_000), "day");
+}
+
+export function ago(iso: string | null | undefined, now = Date.now()) {
+  if (!iso) return "—";
+  const d = now - new Date(iso).getTime();
+  return d < 60_000 ? "just now" : `${duration(d)} ago`;
+}
+
+export function slaLabel(t: DueFields, now = Date.now()): { text: string; overdue: boolean } {
+  if (!isUnresolved(t.status)) {
+    const label = t.status === "closed" ? "Closed" : "Resolved";
+    return { text: t.resolved_at ? `${label} ${ago(t.resolved_at, now)}` : label, overdue: false };
+  }
+  const due = activeDue(t);
+  if (!due) return { text: "No deadline", overdue: false };
+  const ms = new Date(due).getTime() - now;
+  const what = t.first_responded_at ? "Resolution" : "First response";
+  return ms < 0
+    ? { text: `${what} overdue by ${duration(ms)}`, overdue: true }
+    : { text: `${what} due in ${duration(ms)}`, overdue: false };
+}
+
+/** Keyword-based starting priority for new tickets; agents can always change it. */
+export function classifyPriority(text: string): Priority {
+  const t = text.toLowerCase();
+  const has = (words: string[]) => words.some((w) => t.includes(w));
+  if (has(["legal", "lawyer", "chargeback", "fraud", "dispute", "court", "police", "consumer forum", "scam"])) return "urgent";
+  if (has(["refund", "urgent", "asap", "immediately", "broken", "defective", "damaged", "not working", "complaint",
+    "cancel", "wrong", "missing", "return", "worst", "angry", "escalate"])) return "high";
+  if (has(["delivery", "shipping", "delay", "exchange", "size", "order status", "tracking", "warranty", "payment", "invoice"])) return "medium";
+  return "low";
+}
+
+/** Due dates from an SLA policy, measured from when the ticket was created. */
+export function dueDates(createdAt: string | Date, policy: { first_response_minutes: number; resolution_minutes: number }) {
+  const t = new Date(createdAt).getTime();
+  return {
+    first_response_due_at: new Date(t + policy.first_response_minutes * 60_000).toISOString(),
+    resolution_due_at: new Date(t + policy.resolution_minutes * 60_000).toISOString(),
+  };
+}
+
+/** Timestamp side-effects of a status change. */
+export function statusPatch(from: string, to: string, now = new Date().toISOString()) {
+  const p: Record<string, string | null> = { status: to };
+  if (to === "resolved") p.resolved_at = now;
+  if (to === "closed") { p.closed_at = now; }
+  if ((from === "resolved" || from === "closed") && isUnresolved(to)) {
+    p.reopened_at = now;
+    p.resolved_at = null;
+    p.closed_at = null;
+  }
+  return p;
+}
+
+/** Freshdesk's relative date filters ("today", "7" = last 7 days, "overdue", "8h"…) as [from, to) in local time. */
+export function dateWindow(choice: string, now = new Date()): [Date | null, Date | null] {
+  const day = new Date(now); day.setHours(0, 0, 0, 0);
+  const plus = (d: Date, ms: number) => new Date(d.getTime() + ms), D = 86_400_000;
+  switch (choice) {
+    case "today": return [day, plus(day, D)];
+    case "yesterday": return [plus(day, -D), day];
+    case "tomorrow": return [plus(day, D), plus(day, 2 * D)];
+    case "month": return [new Date(day.getFullYear(), day.getMonth(), 1), null];
+    case "overdue": return [null, now];
+    case "8h": return [now, plus(now, 8 * 3_600_000)];
+    case "week": return [now, plus(now, 7 * D)];
+    default: return /^\d+$/.test(choice) ? [plus(now, -Number(choice) * D), null] : [null, null];
+  }
+}
