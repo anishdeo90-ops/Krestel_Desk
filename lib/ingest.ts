@@ -36,7 +36,9 @@ export type IngestResult = { scanned: number; considered: number; created: numbe
 
 // Only one sync at a time per server process (auto-sync, button and import can overlap).
 let running: Promise<IngestResult> | null = null;
-export function runIngestion(opts: IngestOpts = {}) {
+export function runIngestion(opts: IngestOpts = {}): Promise<IngestResult> {
+  // A history import waits for a sync in progress instead of sharing its result.
+  if (opts.importSinceMs != null && running) return running.catch(() => null).then(() => runIngestion(opts));
   running ??= ingestAll(opts).finally(() => { running = null; });
   return running;
 }
@@ -89,13 +91,29 @@ async function ingest(opts: IngestOpts, inbox: Inbox): Promise<IngestResult> {
   const messages: GmailMessage[] = [];
   let pageToken: string | undefined;
   do {
-    const data = await composioExecute("GMAIL_FETCH_EMAILS", { query, max_results: 50, verbose: true, ...(pageToken ? { page_token: pageToken } : {}) }, inbox);
+    const data = await composioExecute("GMAIL_FETCH_EMAILS", { query, max_results: importing ? 10 : 50, verbose: true, ...(pageToken ? { page_token: pageToken } : {}) }, inbox);
     messages.push(...(data?.messages ?? []));
     pageToken = data?.nextPageToken || undefined;
   } while (pageToken && messages.length < 5000); // ponytail: 5000 per run; a longer import needs batching by date
+
+  // History import: a conversation that started before the window comes in whole, from its first email.
+  const earlier = new Set<string>();
+  if (importing) {
+    const have = new Set(messages.map((m) => m.messageId));
+    for (const threadId of new Set(messages.map((m) => m.threadId))) {
+      const t = await composioExecute("GMAIL_FETCH_MESSAGE_BY_THREAD_ID", { thread_id: threadId }, inbox)
+        .catch((e) => { console.error(`[inbox] import: thread ${threadId} not fetched whole:`, e instanceof Error ? e.message.slice(0, 150) : e); return null; });
+      for (const m of (t?.messages ?? []) as GmailMessage[]) {
+        if (have.has(m.messageId) || m.labelIds?.includes("DRAFT")) continue;
+        have.add(m.messageId);
+        earlier.add(m.messageId);
+        messages.push(m);
+      }
+    }
+  }
   const queue = messages
     .map((m) => ({ m, ts: Date.parse(m.messageTimestamp ?? m.internalDate ?? "") || 0 }))
-    .filter((x) => x.ts > checkpoint)
+    .filter((x) => x.ts > checkpoint || earlier.has(x.m.messageId))
     .sort((a, b) => a.ts - b.ts);
 
   let created = 0, appended = 0, maxTs = checkpoint;
