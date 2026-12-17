@@ -52,11 +52,12 @@ export async function createTicket(db: Db, t: NewTicket) {
   const policy = await slaPolicy(db, priority, t.org_id);
   // No type given: guess it from the words (agents can change it), the way the team labelled past tickets.
   let typeId = t.type_id || null;
-  const guessed = typeId ? null : guessType(t.subject, t.body);
-  if (guessed) {
-    let q = db.from("ticket_types").select("id").eq("name", guessed);
+  if (!typeId) {
+    let q = db.from("ticket_types").select("id, name");
     if (t.org_id) q = q.eq("org_id", t.org_id);
-    typeId = (await q.limit(1).maybeSingle()).data?.id ?? null;
+    const types = (await q).data ?? [];
+    const guessed = guessType(t.subject, t.body, types.map((x) => x.name));
+    typeId = types.find((x) => x.name === guessed)?.id ?? null;
   }
   const due = policy ? dueDates(createdAt, policy) : { first_response_due_at: null, resolution_due_at: null };
 

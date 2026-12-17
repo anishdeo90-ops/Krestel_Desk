@@ -117,6 +117,18 @@ test("new tickets get the type the team would pick", () => {
   assert.equal(guessType("Wrong Item Received", "I ordered the tank but got shorts"), "Incorrect order received");
   assert.equal(guessType("Collaboration proposal", "sponsor our event"), "Business/Partnership Inquiry");
   assert.equal(guessType("Security alert", "A new sign-in on Windows"), null);
+  // Navin Group: only its own types are considered; the subject wins over the quoted trail.
+  const navin = ["F&F", "Insurance", "Attendance", "Mapping", "Expense", "Statutory Compliance", "Salary", "Software", "Onboarding", "Leave", "General"];
+  const n = (s: string, b = "") => guessType(s, b, navin);
+  assert.equal(n("F&F No Claim - Vishal Singh", "salary pending"), "F&F");
+  assert.equal(n("Delay in salary", "invoice raised"), "Salary");
+  assert.equal(n("Request for Approver Change"), "Mapping");
+  assert.equal(n("Unable to approve the misspunch"), "Attendance");
+  assert.equal(n("Pending TADA for September 2025"), "Expense");
+  assert.equal(n("NEW PO No.2801125435"), "Statutory Compliance");
+  assert.equal(n("Mediclaim card 2026-2027"), "Insurance");
+  assert.equal(n("Navin, you have a good eye", "Get salary insights. Unsubscribe"), "General");
+  assert.equal(n("Where's my order?"), null);
 });
 
 import { gmailAttachments } from "./ingest-text.ts";
