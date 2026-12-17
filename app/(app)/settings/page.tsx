@@ -140,6 +140,8 @@ export default function Settings() {
 
       <FieldsCard />
 
+      <BlockCard />
+
       <div className="card pad">
         <h3>SLA policies</h3><p className="small muted" style={{ margin: "4px 0 10px" }}>How fast each priority must get a first reply and be resolved, in hours. New tickets and priority changes use these.</p>
         <div className="tablewrap"><table>
@@ -230,6 +232,35 @@ function FieldsCard() {
           <button className="btn sm primary"><Icon name="plus" />Add field</button>
         </form> : <p className="small muted">Only admins can change ticket fields.</p>}
       </div>
+    </div>
+  );
+}
+
+/** Senders that never make tickets: an address, or @domain for everyone there. */
+function BlockCard() {
+  const { act, version, lookups: l } = useUI();
+  const admin = l?.me.role === "admin";
+  const d = useApi<{ rows: { id: string; pattern: string; created_at: string }[] }>(`/api/blocklist?v=${version}`);
+  const [q, setQ] = useState("");
+  const save = (fn: () => Promise<unknown>, ok: string) => act(fn, ok).then((r) => { if (r) d.reload(); return r; });
+  const rows = (d.data?.rows ?? []).filter((r) => r.pattern.includes(q.trim().toLowerCase()));
+  return (
+    <div className="card pad">
+      <h3>Block list</h3>
+      <p className="small muted" style={{ margin: "4px 0 10px" }}>Emails from these senders never create or update tickets. Add an address, or <b>@domain.com</b> to block everyone at that domain. Tickets already made stay.</p>
+      {admin ? <form className="row wrap" style={{ gap: 8, alignItems: "flex-start", marginBottom: 10 }} onSubmit={async (e) => { e.preventDefault(); const f = e.currentTarget; const r = await save(() => api("POST", "/api/blocklist", Object.fromEntries(new FormData(f))), "Block list updated") as { added?: number } | null; if (r) f.reset(); }}>
+        <textarea name="patterns" rows={3} required placeholder={"One or more, each on its own line\nspam@example.com\n@newsletter.com"} aria-label="Addresses to block" style={{ maxWidth: 360 }} />
+        <button className="btn sm primary"><Icon name="plus" />Block</button>
+      </form> : <p className="small muted">Only admins can change the block list.</p>}
+      {(d.data?.rows.length ?? 0) > 8 ? <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the block list" aria-label="Search the block list" style={{ maxWidth: 360, marginBottom: 8 }} /> : null}
+      {!d.data ? <Loading /> : !d.data.rows.length ? <p className="small muted">Nobody is blocked.</p> :
+        <div className="stack" style={{ gap: 4 }}>{rows.map((r) => (
+          <div key={r.id} className="row between" style={{ borderBottom: "1px solid var(--border)", padding: "4px 0" }}>
+            <span className="small">{r.pattern}</span>
+            {admin ? <button className="btn sm ghost" aria-label={`Unblock ${r.pattern}`} onClick={() => save(() => api("DELETE", `/api/blocklist/${r.id}`), `Unblocked ${r.pattern}`)}>Unblock</button> : null}
+          </div>))}
+          <p className="small muted">{d.data.rows.length} blocked</p>
+        </div>}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseCsv, csvObjects } from "./csv.ts";
 import { score, pickAnswer, htmlToText } from "./matcher.ts";
-import { isOverdue, slaLabel, statusPatch, classifyPriority, dueDates, activeDue, dateWindow } from "./tickets.ts";
+import { isOverdue, slaLabel, statusPatch, classifyPriority, dueDates, activeDue, dateWindow, isBlocked } from "./tickets.ts";
 
 test("csv: quotes, escaped quotes, commas and newlines inside cells", () => {
   assert.deepEqual(parseCsv('name,email\r\n"Doe, Jane","a""b@x.com"\n"multi\nline",z\n\n'), [
@@ -127,4 +127,11 @@ test("email attachments are listed, signature logos are not", () => {
     { mimeType: "image/png", filename: "logo.png", body: { attachmentId: "A2", size: 900 }, headers: [{ name: "Content-Disposition", value: "inline" }, { name: "Content-ID", value: "<logo>" }] },
   ] } };
   assert.deepEqual(gmailAttachments(m), [{ name: "damaged.jpg", type: "image/jpeg", size: 2048, gmail_attachment_id: "A1" }]);
+});
+
+test("block list matches an address or a whole domain", () => {
+  assert.equal(isBlocked("PostMaster@adani.com", ["postmaster@adani.com"]), true);
+  assert.equal(isBlocked("anyone@adani.com", ["@adani.com"]), true);
+  assert.equal(isBlocked("x@notadani.com", ["@adani.com"]), false);
+  assert.equal(isBlocked("x@adani.com", ["y@adani.com"]), false);
 });

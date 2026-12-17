@@ -126,3 +126,9 @@ export function dateWindow(choice: string, now = new Date()): [Date | null, Date
     default: return /^\d+$/.test(choice) ? [plus(now, -Number(choice) * D), null] : [null, null];
   }
 }
+
+/** True when an address is on the block list: the exact address, or its domain as @domain. */
+export const isBlocked = (email: string, patterns: string[]) => {
+  const e = email.toLowerCase();
+  return patterns.some((p) => (p.startsWith("@") ? e.endsWith(p) : e === p));
+};

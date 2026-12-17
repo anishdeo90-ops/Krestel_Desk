@@ -5,6 +5,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { composioExecute } from "@/lib/composio";
 import { allInboxes, type Inbox } from "@/lib/inbox";
+import { isBlocked } from "@/lib/tickets";
 import { createTicket, notify } from "@/lib/ticket-service";
 import { freshdeskRef, orderNumbers, messageBody, splitQuote, quoteDate, quoteSender, cleanBody, gmailAttachments } from "@/lib/ingest-text";
 
@@ -78,6 +79,9 @@ async function ingest(opts: IngestOpts, inbox: Inbox): Promise<IngestResult> {
   const org = inbox.orgId;
   const checkpoint = importing ? opts.importSinceMs! : Number(state?.last_internal_date ?? 0);
 
+  // Senders this organization blocked: an address, or @domain for every address there.
+  const blocked = ((await db.from("blocked_senders").select("pattern").eq("org_id", org)).data ?? []).map((b) => b.pattern as string);
+
   // New email tickets go to the longest-serving active agent, if there is one (not for imported history).
   const { data: defaultAgent } = importing ? { data: null } : await db
     .from("profiles").select("id").eq("org_id", org).eq("role", "agent").eq("is_active", true)
@@ -126,6 +130,7 @@ async function ingest(opts: IngestOpts, inbox: Inbox): Promise<IngestResult> {
     const email = counterpart.email;
     if (!email || email === support) continue;
     if (/(no-?reply|do-?not-?reply|mailer-daemon|notifications?@)/i.test(email)) continue;
+    if (isBlocked(email, blocked)) continue; // the organization's block list (Settings)
 
     const { data: dupe } = await db.from("messages").select("id").eq("gmail_message_id", m.messageId).limit(1).maybeSingle();
     if (dupe) continue;
