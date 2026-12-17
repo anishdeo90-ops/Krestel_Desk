@@ -1,6 +1,6 @@
 import { route, readJson, text, oneOf, uuid, audit, must, HttpError } from "@/lib/api";
 import { sendEmailReply, findGmailThread, type Attachment } from "@/lib/ticket-service";
-import { inboxOrgId } from "@/lib/inbox";
+import { inboxFor } from "@/lib/inbox";
 import { STATUSES, statusPatch } from "@/lib/tickets";
 
 // POST /api/tickets/:id/messages {kind: "reply"|"note"|"forward", body, to? (forward only), cc?, bcc?, attachment?: {name, type, data (base64)}, status_after?}
@@ -39,12 +39,13 @@ export const POST = route<{ id: string }>(async (req, ctx, { id }) => {
   if (kind === "forward") {
     const to = text(b.to, "Forward to", { required: true, max: 200 })!.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new HttpError(400, "Forward to must be an email address");
-    if ((await inboxOrgId()) !== ctx.me.org_id) throw new HttpError(400, "No email inbox is connected to your organization, so tickets can't be forwarded.");
+    const inbox = await inboxFor(ctx.me.org_id);
+    if (!inbox) throw new HttpError(400, "No email inbox is connected to your organization, so tickets can't be forwarded.");
     const history = must(await ctx.db.from("messages").select("direction, from_email, body_text, created_at").eq("ticket_id", id).eq("is_internal_note", false).order("created_at")) as { direction: string; from_email: string | null; body_text: string; created_at: string }[];
     const quoted = history.map((m) => `--- ${m.direction === "inbound" ? m.from_email ?? t.contacts?.email ?? "Customer" : "Support"}, ${new Date(m.created_at).toUTCString()} ---\n${m.body_text}`).join("\n\n");
     let sent: { threadId: string | null; messageId: string | null };
     try {
-      sent = await sendEmailReply({ threadId: null, to, subject: `Fwd: ${t.subject ?? "Ticket"} [#${t.ticket_number}]`, text: `${body}\n\n${quoted}`, cc, bcc, attachment });
+      sent = await sendEmailReply({ threadId: null, to, subject: `Fwd: ${t.subject ?? "Ticket"} [#${t.ticket_number}]`, text: `${body}\n\n${quoted}`, cc, bcc, attachment, creds: inbox });
     } catch (e) {
       throw new HttpError(502, `Email was not sent: ${e instanceof Error ? e.message : "Gmail error"}`);
     }
@@ -67,13 +68,14 @@ export const POST = route<{ id: string }>(async (req, ctx, { id }) => {
     const to = t.contacts?.email;
     if (!to) throw new HttpError(400, "This ticket's contact has no email address to reply to");
     // The connected Gmail inbox belongs to one organization; nobody else may send from it.
-    if ((await inboxOrgId()) !== ctx.me.org_id) throw new HttpError(400, "No email inbox is connected to your organization, so replies can't be emailed. Add a private note instead.");
+    const inbox = await inboxFor(ctx.me.org_id);
+    if (!inbox) throw new HttpError(400, "No email inbox is connected to your organization, so replies can't be emailed. Add a private note instead.");
     // Imported Freshdesk tickets: reply inside the Gmail thread the customer already has.
     let threadId = t.gmail_thread_id;
-    if (!threadId && t.external_ref) threadId = await findGmailThread(t.external_ref, to).catch(() => null);
+    if (!threadId && t.external_ref) threadId = await findGmailThread(t.external_ref, to, inbox).catch(() => null);
     let sent: { threadId: string | null; messageId: string | null };
     try {
-      sent = await sendEmailReply({ threadId, cc, bcc, attachment, to, subject: `Re: ${t.subject ?? "Your request"} [#${t.ticket_number}]`, text: body });
+      sent = await sendEmailReply({ threadId, cc, bcc, attachment, creds: inbox, to, subject: `Re: ${t.subject ?? "Your request"} [#${t.ticket_number}]`, text: body });
     } catch (e) {
       throw new HttpError(502, `Email was not sent: ${e instanceof Error ? e.message : "Gmail error"}`);
     }

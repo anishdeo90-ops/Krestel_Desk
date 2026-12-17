@@ -86,11 +86,21 @@ export default function Settings() {
       </div>
       <div className="card pad">
         <div className="row between wrap"><div><h3>Email inbox</h3>
-          <p className="small muted" style={{ margin: "4px 0 0" }}>{inbox.data?.noInbox ? "Emails sent to your support address become tickets here once an inbox is connected." : <>New emails become tickets and replies go out from {inbox.data?.inbox ?? "the connected Gmail account"}.</>} Checked every minute while the app is open.</p></div>
+          <p className="small muted" style={{ margin: "4px 0 0" }}>{inbox.data?.noInbox ? "Emails sent to your support address become tickets here once an inbox is connected." : <>New emails become tickets and replies go out from {inbox.data?.inbox ?? "the connected Gmail account"}.</>} Checked every 2 minutes.</p></div>
           {inbox.data?.noInbox ? null : <button className="btn" disabled={syncing} onClick={async () => { setSyncing(true); const r = await act(() => api("POST", "/api/sync")); setSyncing(false); if (r) { inbox.reload(); act(async () => r, `Checked ${r.scanned} emails: ${r.created} new ticket(s), ${r.appended} reply(ies)`); } }}>
             <Icon name="refresh" />{syncing ? "Checking…" : "Check now"}</button>}</div>
         {inbox.data?.noInbox ? <p className="small muted" style={{ marginTop: 8 }}>No inbox is connected to this organization yet, so no emails come in here.</p>
           : <p className="small" style={{ marginTop: 8 }}>Last checked: {inbox.data?.lastSyncedAt ? ago(inbox.data.lastSyncedAt) : "never"}</p>}
+        {inbox.data?.ownConnection && admin ? <button className="btn sm" style={{ marginTop: 8 }} onClick={() => confirm("Disconnect this inbox? New emails stop coming in and replies can't be sent until it is connected again. Tickets stay.") && run(() => api("DELETE", "/api/inbox"), "Inbox disconnected").then(() => inbox.reload())}>Disconnect</button> : null}
+        {inbox.data?.noInbox && admin ? <form className="stack" style={{ marginTop: 10, gap: 8, maxWidth: 520 }} onSubmit={async (e) => { e.preventDefault(); const f = e.currentTarget; if (await run(() => api("POST", "/api/inbox", Object.fromEntries(new FormData(f))), "Inbox connected: new emails become tickets from now on")) { f.reset(); inbox.reload(); } }}>
+            <b className="small">Connect a Gmail inbox through your Composio account</b>
+            <label className="field">Gmail address<input name="email" type="email" placeholder="support@yourcompany.com" required autoComplete="off" /></label>
+            <label className="field">Composio API key<input name="api_key" type="password" placeholder="ck_…" required autoComplete="off" /></label>
+            <label className="field">Connected account ID<input name="account_id" placeholder="ca_…" required autoComplete="off" /></label>
+            <label className="field">User ID<input name="user_id" placeholder="The user the Gmail was connected under" required autoComplete="off" /></label>
+            <p className="small muted" style={{ margin: 0 }}>In Composio: the API key is under Settings → API Keys; the connected account ID (ca_…) and its user ID are on the Gmail row in Connected Accounts. Kestrel checks them with Gmail before saving, keeps the key on the server and never shows it again. Only new emails, from now on, become tickets.</p>
+            <div><button className="btn primary">Connect inbox</button></div>
+          </form> : null}
       </div>
 
       <div className="card pad">

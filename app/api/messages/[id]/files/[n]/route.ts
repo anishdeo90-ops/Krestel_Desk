@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { route, uuid, must, HttpError } from "@/lib/api";
 import { composioExecute } from "@/lib/composio";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { inboxOrgId } from "@/lib/inbox";
+import { inboxFor } from "@/lib/inbox";
 import type { FileRef } from "@/lib/ingest-text";
 
 // GET /api/messages/:id/files/:n — opens a message's nth attachment.
@@ -21,16 +21,17 @@ export const GET = route<{ id: string; n: string }>(async (_req, ctx, { id, n })
     return NextResponse.redirect(data.signedUrl);
   }
   if (!m.gmail_message_id) throw new HttpError(404, "This file was not kept");
-  if ((await inboxOrgId()) !== ctx.me.org_id) throw new HttpError(400, "No email inbox is connected to your organization");
+  const inbox = await inboxFor(ctx.me.org_id);
+  if (!inbox) throw new HttpError(400, "No email inbox is connected to your organization");
   let attachmentId = file.gmail_attachment_id;
   if (!attachmentId) {
     // Sent from Kestrel: Gmail gave the attachment its id when it went out, so look it up by name.
-    const msg = await composioExecute("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: m.gmail_message_id, format: "full" });
+    const msg = await composioExecute("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: m.gmail_message_id, format: "full" }, inbox);
     const { gmailAttachments } = await import("@/lib/ingest-text");
     attachmentId = gmailAttachments(msg).find((a) => a.name === file.name)?.gmail_attachment_id;
     if (!attachmentId) throw new HttpError(404, "Gmail no longer has this file");
   }
-  const r = await composioExecute("GMAIL_GET_ATTACHMENT", { message_id: m.gmail_message_id, attachment_id: attachmentId, file_name: file.name });
+  const r = await composioExecute("GMAIL_GET_ATTACHMENT", { message_id: m.gmail_message_id, attachment_id: attachmentId, file_name: file.name }, inbox);
   const url = r?.file?.s3url as string | undefined;
   if (!url) throw new HttpError(502, "Gmail did not return the file");
   return NextResponse.redirect(url);

@@ -4,6 +4,7 @@
 // Runs with the service-role client.
 import { createAdminClient } from "@/lib/supabase/admin";
 import { composioExecute } from "@/lib/composio";
+import { allInboxes, type Inbox } from "@/lib/inbox";
 import { createTicket, notify } from "@/lib/ticket-service";
 import { freshdeskRef, orderNumbers, messageBody, splitQuote, quoteDate, quoteSender, cleanBody, gmailAttachments } from "@/lib/ingest-text";
 
@@ -36,23 +37,43 @@ export type IngestResult = { scanned: number; considered: number; created: numbe
 // Only one sync at a time per server process (auto-sync, button and import can overlap).
 let running: Promise<IngestResult> | null = null;
 export function runIngestion(opts: IngestOpts = {}) {
-  running ??= ingest(opts).finally(() => { running = null; });
+  running ??= ingestAll(opts).finally(() => { running = null; });
   return running;
 }
 
+/** Every connected inbox in turn (or one organization's). One failing inbox doesn't stop the others. */
+async function ingestAll(opts: IngestOpts): Promise<IngestResult> {
+  const total: IngestResult = { scanned: 0, considered: 0, created: 0, appended: 0 };
+  const inboxes = (await allInboxes()).filter((i) => !opts.orgId || i.orgId === opts.orgId);
+  for (const inbox of inboxes) {
+    try {
+      const r = await ingest(opts, inbox);
+      for (const k of Object.keys(total) as (keyof IngestResult)[]) total[k] += r[k];
+    } catch (e) {
+      if (opts.orgId) throw e;
+      console.error(`[inbox] ${inbox.email} failed:`, e instanceof Error ? e.message : e);
+    }
+  }
+  return total;
+}
+
 type IngestOpts = {
+  /** Only this organization's inbox (the Sync button and history import). */
+  orgId?: string;
   /** History import: start from this time instead of the checkpoint, keep tickets unassigned and send no notifications. */
   importSinceMs?: number;
 };
 
-async function ingest(opts: IngestOpts): Promise<IngestResult> {
+async function ingest(opts: IngestOpts, inbox: Inbox): Promise<IngestResult> {
   const db = createAdminClient();
-  const support = (process.env.COMPOSIO_GMAIL_ACCOUNT_EMAIL ?? "").toLowerCase();
+  const support = inbox.email.toLowerCase();
   const importing = opts.importSinceMs != null;
 
-  const { data: state } = await db.from("gmail_sync_state").select("last_internal_date, org_id").eq("id", 1).single();
-  const org = state?.org_id as string;
-  if (!org) throw new Error("The inbox isn't linked to an organization");
+  // Where this inbox stopped last time: the server's own inbox in gmail_sync_state, the others in org_inboxes.
+  const { data: state } = inbox.fromEnv
+    ? await db.from("gmail_sync_state").select("last_internal_date").eq("id", 1).single()
+    : await db.from("org_inboxes").select("last_internal_date").eq("org_id", inbox.orgId).single();
+  const org = inbox.orgId;
   const checkpoint = importing ? opts.importSinceMs! : Number(state?.last_internal_date ?? 0);
 
   // New email tickets go to the longest-serving active agent, if there is one (not for imported history).
@@ -68,7 +89,7 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
   const messages: GmailMessage[] = [];
   let pageToken: string | undefined;
   do {
-    const data = await composioExecute("GMAIL_FETCH_EMAILS", { query, max_results: 50, verbose: true, ...(pageToken ? { page_token: pageToken } : {}) });
+    const data = await composioExecute("GMAIL_FETCH_EMAILS", { query, max_results: 50, verbose: true, ...(pageToken ? { page_token: pageToken } : {}) }, inbox);
     messages.push(...(data?.messages ?? []));
     pageToken = data?.nextPageToken || undefined;
   } while (pageToken && messages.length < 5000); // ponytail: 5000 per run; a longer import needs batching by date
@@ -192,14 +213,15 @@ async function ingest(opts: IngestOpts): Promise<IngestResult> {
   }
 
   // Never move the checkpoint backwards (an import starts earlier than it).
-  await db.from("gmail_sync_state")
-    .update({ last_internal_date: Math.max(maxTs, Number(state?.last_internal_date ?? 0)), last_synced_at: new Date().toISOString() }).eq("id", 1);
+  const mark = { last_internal_date: Math.max(maxTs, Number(state?.last_internal_date ?? 0)), last_synced_at: new Date().toISOString() };
+  if (inbox.fromEnv) await db.from("gmail_sync_state").update(mark).eq("id", 1);
+  else await db.from("org_inboxes").update(mark).eq("org_id", inbox.orgId);
 
   // Flag SLA breaches on tickets still waiting.
   const now = new Date().toISOString();
-  await db.from("tickets").update({ is_first_response_breached: true })
+  await db.from("tickets").update({ is_first_response_breached: true }).eq("org_id", org)
     .in("status", ["new", "open", "pending"]).is("first_responded_at", null).lt("first_response_due_at", now).eq("is_first_response_breached", false);
-  await db.from("tickets").update({ is_resolution_breached: true })
+  await db.from("tickets").update({ is_resolution_breached: true }).eq("org_id", org)
     .in("status", ["new", "open", "pending"]).is("resolved_at", null).lt("resolution_due_at", now).eq("is_resolution_breached", false);
 
   return { scanned: messages.length, considered: queue.length, created, appended };

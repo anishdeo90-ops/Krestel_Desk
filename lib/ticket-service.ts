@@ -2,7 +2,7 @@
 // chat handover. Works with either the signed-in client or the admin client.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { classifyPriority, dueDates, type Priority } from "@/lib/tickets";
-import { composioExecute, composioUpload } from "@/lib/composio";
+import { composioExecute, composioUpload, type ComposioCreds } from "@/lib/composio";
 import { guessType } from "@/lib/ticket-type-guess";
 import type { FileRef } from "@/lib/ingest-text";
 
@@ -145,20 +145,20 @@ export async function notify(
  */
 export type Attachment = { name: string; type: string; data: Buffer };
 
-export async function sendEmailReply(opts: { threadId: string | null; to: string; subject: string; text: string; cc?: string[]; bcc?: string[]; attachment?: Attachment | null }) {
+export async function sendEmailReply(opts: { threadId: string | null; to: string; subject: string; text: string; cc?: string[]; bcc?: string[]; attachment?: Attachment | null; creds?: ComposioCreds }) {
   const html = opts.text
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/\n/g, "<br/>");
   const tool = opts.threadId ? "GMAIL_REPLY_TO_THREAD" : "GMAIL_SEND_EMAIL";
   const extra = {
     ...(opts.cc?.length ? { cc: opts.cc } : {}), ...(opts.bcc?.length ? { bcc: opts.bcc } : {}),
-    ...(opts.attachment ? { attachment: await composioUpload(tool, opts.attachment.name, opts.attachment.type, opts.attachment.data) } : {}),
+    ...(opts.attachment ? { attachment: await composioUpload(tool, opts.attachment.name, opts.attachment.type, opts.attachment.data, opts.creds) } : {}),
   };
   if (opts.threadId) {
-    const r = await composioExecute(tool, { thread_id: opts.threadId, recipient_email: opts.to, message_body: html, is_html: true, ...extra });
+    const r = await composioExecute(tool, { thread_id: opts.threadId, recipient_email: opts.to, message_body: html, is_html: true, ...extra }, opts.creds);
     return { threadId: opts.threadId, messageId: (r?.id as string) ?? null };
   }
-  const r = await composioExecute(tool, { recipient_email: opts.to, subject: opts.subject, body: html, is_html: true, ...extra });
+  const r = await composioExecute(tool, { recipient_email: opts.to, subject: opts.subject, body: html, is_html: true, ...extra }, opts.creds);
   return { threadId: (r?.threadId as string) ?? null, messageId: (r?.id as string) ?? null };
 }
 
@@ -166,8 +166,8 @@ export async function sendEmailReply(opts: { threadId: string | null; to: string
  * The customer's Gmail thread for a ticket imported from Freshdesk, so a reply lands in the conversation they already have.
  * Freshdesk sent its replies from this mailbox with the ticket link inside; its alert emails go support→support and are skipped.
  */
-export async function findGmailThread(freshdeskRef: string, customer: string): Promise<string | null> {
+export async function findGmailThread(freshdeskRef: string, customer: string, creds?: ComposioCreds): Promise<string | null> {
   if (!/^\d+$/.test(freshdeskRef) || !/^[^\s"()]+@[^\s"()]+$/.test(customer)) return null;
-  const data = await composioExecute("GMAIL_FETCH_EMAILS", { query: `"helpdesk/tickets/${freshdeskRef}" (from:${customer} OR to:${customer})`, max_results: 5, verbose: false });
+  const data = await composioExecute("GMAIL_FETCH_EMAILS", { query: `"helpdesk/tickets/${freshdeskRef}" (from:${customer} OR to:${customer})`, max_results: 5, verbose: false }, creds);
   return (data?.messages?.[0]?.threadId as string) ?? null;
 }

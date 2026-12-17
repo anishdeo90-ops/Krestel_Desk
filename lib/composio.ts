@@ -2,19 +2,23 @@
 // Server-only: uses COMPOSIO_API_KEY.
 const BASE = "https://backend.composio.dev/api/v3/tools/execute";
 
+/** Which Composio account and Gmail connection to use; the server's own (.env) when left out. */
+export type ComposioCreds = { apiKey: string; accountId: string; userId: string };
+
 export async function composioExecute(
   tool: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  creds?: ComposioCreds
 ) {
   const res = await fetch(`${BASE}/${tool}`, {
     method: "POST",
     headers: {
-      "x-api-key": process.env.COMPOSIO_API_KEY!,
+      "x-api-key": creds?.apiKey ?? process.env.COMPOSIO_API_KEY!,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      connected_account_id: process.env.COMPOSIO_GMAIL_CONNECTED_ACCOUNT_ID,
-      user_id: process.env.COMPOSIO_USER_ID,
+      connected_account_id: creds?.accountId ?? process.env.COMPOSIO_GMAIL_CONNECTED_ACCOUNT_ID,
+      user_id: creds ? creds.userId : process.env.COMPOSIO_USER_ID,
       arguments: args,
     }),
   });
@@ -31,10 +35,10 @@ export async function composioExecute(
 }
 
 /** Uploads a file to Composio's storage so a Gmail tool can attach it; returns the attachment argument. */
-export async function composioUpload(tool: string, name: string, mimetype: string, data: Buffer) {
+export async function composioUpload(tool: string, name: string, mimetype: string, data: Buffer, creds?: ComposioCreds) {
   const res = await fetch("https://backend.composio.dev/api/v3/files/upload/request", {
     method: "POST",
-    headers: { "x-api-key": process.env.COMPOSIO_API_KEY!, "Content-Type": "application/json" },
+    headers: { "x-api-key": creds?.apiKey ?? process.env.COMPOSIO_API_KEY!, "Content-Type": "application/json" },
     body: JSON.stringify({ toolkit_slug: "gmail", tool_slug: tool, filename: name, mimetype, md5: (process.getBuiltinModule("crypto") as typeof import("crypto")).createHash("md5").update(data).digest("hex") }),
   });
   const json = await res.json();
