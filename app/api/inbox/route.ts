@@ -1,6 +1,6 @@
 import { route, readJson, text, requireAdmin, audit, isEmail, HttpError } from "@/lib/api";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { composioExecute } from "@/lib/composio";
+import { composioExecute, keyHeader } from "@/lib/composio";
 import { inboxFor } from "@/lib/inbox";
 
 // GET /api/inbox — this organization's email inbox (never the API key)
@@ -22,8 +22,8 @@ export const POST = route(async (req, ctx) => {
   const apiKey = text(b.api_key, "Composio API key", { required: true, max: 200 })!.trim();
 
   // The account's active Gmail connections; the one whose mailbox is this address is used.
-  const res = await fetch("https://backend.composio.dev/api/v3/connected_accounts?toolkit_slugs=gmail&statuses=ACTIVE&limit=50", { headers: { "x-api-key": apiKey } });
-  if (res.status === 401 || res.status === 403) throw new HttpError(400, "Composio didn't accept that API key");
+  const res = await fetch("https://backend.composio.dev/api/v3/connected_accounts?toolkit_slugs=gmail&statuses=ACTIVE&limit=50", { headers: keyHeader(apiKey) });
+  if (res.status === 401 || res.status === 403) throw new HttpError(400, `Composio didn't accept that API key (${res.status}: ${(await res.text()).slice(0, 200)})`);
   if (!res.ok) throw new HttpError(502, `Composio answered ${res.status}; try again in a minute`);
   const items = ((await res.json())?.items ?? []) as { id: string; user_id: string }[];
   if (!items.length) throw new HttpError(400, "That Composio account has no active Gmail connection. Connect Gmail in Composio first.");

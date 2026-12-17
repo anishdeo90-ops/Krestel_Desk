@@ -2,6 +2,9 @@
 // Server-only: uses COMPOSIO_API_KEY.
 const BASE = "https://backend.composio.dev/api/v3/tools/execute";
 
+/** Composio wants project keys (ak_) in x-api-key and Connect consumer keys (ck_) in x-consumer-api-key. */
+export const keyHeader = (key: string): Record<string, string> => (key.startsWith("ck_") ? { "x-consumer-api-key": key } : { "x-api-key": key });
+
 /** Which Composio account and Gmail connection to use; the server's own (.env) when left out. */
 export type ComposioCreds = { apiKey: string; accountId: string; userId: string };
 
@@ -13,7 +16,7 @@ export async function composioExecute(
   const res = await fetch(`${BASE}/${tool}`, {
     method: "POST",
     headers: {
-      "x-api-key": creds?.apiKey ?? process.env.COMPOSIO_API_KEY!,
+      ...keyHeader(creds?.apiKey ?? process.env.COMPOSIO_API_KEY!),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -38,7 +41,7 @@ export async function composioExecute(
 export async function composioUpload(tool: string, name: string, mimetype: string, data: Buffer, creds?: ComposioCreds) {
   const res = await fetch("https://backend.composio.dev/api/v3/files/upload/request", {
     method: "POST",
-    headers: { "x-api-key": creds?.apiKey ?? process.env.COMPOSIO_API_KEY!, "Content-Type": "application/json" },
+    headers: { ...keyHeader(creds?.apiKey ?? process.env.COMPOSIO_API_KEY!), "Content-Type": "application/json" },
     body: JSON.stringify({ toolkit_slug: "gmail", tool_slug: tool, filename: name, mimetype, md5: (process.getBuiltinModule("crypto") as typeof import("crypto")).createHash("md5").update(data).digest("hex") }),
   });
   const json = await res.json();
