@@ -9,8 +9,9 @@ export const GET = route(async (_req, { me }) => {
   return inbox ? { connected: true, email: inbox.email, serverManaged: inbox.fromEnv, account_id: inbox.fromEnv ? null : inbox.accountId } : { connected: false };
 });
 
-// POST /api/inbox {email, api_key, account_id, user_id} (admins) — connects a Gmail inbox through the
-// organization's own Composio account. Checked with Gmail before it is saved; new mail only, from now on.
+// POST /api/inbox {email, api_key} (admins) — connects a Gmail inbox through the organization's own Composio
+// account: finds the Gmail connection for that address with the key, checks it with Gmail, then saves it.
+// New mail only, from now on.
 export const POST = route(async (req, ctx) => {
   requireAdmin(ctx);
   const existing = await inboxFor(ctx.me.org_id);
@@ -18,21 +19,24 @@ export const POST = route(async (req, ctx) => {
   const b = await readJson(req);
   const email = text(b.email, "Gmail address", { required: true, max: 200 })!.trim().toLowerCase();
   if (!isEmail(email)) throw new HttpError(400, "Gmail address is not valid");
-  const creds = {
-    apiKey: text(b.api_key, "Composio API key", { required: true, max: 200 })!.trim(),
-    accountId: text(b.account_id, "Connected account ID", { required: true, max: 100 })!.trim(),
-    userId: text(b.user_id, "User ID", { required: true, max: 200 })!.trim(),
-  };
-  if (!/^ca_[\w-]+$/.test(creds.accountId)) throw new HttpError(400, "The connected account ID starts with ca_");
+  const apiKey = text(b.api_key, "Composio API key", { required: true, max: 200 })!.trim();
 
-  let profile: { emailAddress?: string };
-  try {
-    profile = await composioExecute("GMAIL_GET_PROFILE", { user_id: "me" }, creds);
-  } catch (e) {
-    throw new HttpError(400, `Composio refused these details: ${e instanceof Error ? e.message.slice(0, 300) : "unknown error"}`);
+  // The account's active Gmail connections; the one whose mailbox is this address is used.
+  const res = await fetch("https://backend.composio.dev/api/v3/connected_accounts?toolkit_slugs=gmail&statuses=ACTIVE&limit=50", { headers: { "x-api-key": apiKey } });
+  if (res.status === 401 || res.status === 403) throw new HttpError(400, "Composio didn't accept that API key");
+  if (!res.ok) throw new HttpError(502, `Composio answered ${res.status}; try again in a minute`);
+  const items = ((await res.json())?.items ?? []) as { id: string; user_id: string }[];
+  if (!items.length) throw new HttpError(400, "That Composio account has no active Gmail connection. Connect Gmail in Composio first.");
+  let creds: { apiKey: string; accountId: string; userId: string } | null = null;
+  const seen: string[] = [];
+  for (const a of items) {
+    const c = { apiKey, accountId: a.id, userId: a.user_id };
+    const p = await composioExecute("GMAIL_GET_PROFILE", { user_id: "me" }, c).catch(() => null);
+    const addr = String(p?.emailAddress ?? "").toLowerCase();
+    if (addr === email) { creds = c; break; }
+    if (addr) seen.push(addr);
   }
-  const actual = String(profile?.emailAddress ?? "").toLowerCase();
-  if (actual !== email) throw new HttpError(400, actual ? `That connection is ${actual}, not ${email}` : "Composio didn't say which Gmail this connection is");
+  if (!creds) throw new HttpError(400, seen.length ? `${email} isn't connected in that Composio account (it has: ${seen.join(", ")})` : `${email} isn't connected in that Composio account`);
 
   const { error } = await createAdminClient().from("org_inboxes").upsert({
     org_id: ctx.me.org_id, email, composio_api_key: creds.apiKey, connected_account_id: creds.accountId, composio_user_id: creds.userId,

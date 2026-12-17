@@ -96,9 +96,7 @@ export default function Settings() {
             <b className="small">Connect a Gmail inbox through your Composio account</b>
             <label className="field">Gmail address<input name="email" type="email" placeholder="support@yourcompany.com" required autoComplete="off" /></label>
             <label className="field">Composio API key<input name="api_key" type="password" placeholder="ck_…" required autoComplete="off" /></label>
-            <label className="field">Connected account ID<input name="account_id" placeholder="ca_…" required autoComplete="off" /></label>
-            <label className="field">User ID<input name="user_id" placeholder="The user the Gmail was connected under" required autoComplete="off" /></label>
-            <p className="small muted" style={{ margin: 0 }}>In Composio: the API key is under Settings → API Keys; the connected account ID (ca_…) and its user ID are on the Gmail row in Connected Accounts. Kestrel checks them with Gmail before saving, keeps the key on the server and never shows it again. Only new emails, from now on, become tickets.</p>
+            <p className="small muted" style={{ margin: 0 }}>Connect the Gmail in Composio first; its API key is under Settings → API Keys. Kestrel finds that Gmail connection with the key and checks it before saving, keeps the key on the server and never shows it again. Only new emails, from now on, become tickets.</p>
             <div><button className="btn primary">Connect inbox</button></div>
           </form> : null}
       </div>
