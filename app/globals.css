@@ -55,7 +55,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .icon-btn{width:36px;height:36px;display:inline-grid;place-items:center;border-radius:var(--r);border:1px solid transparent;background:transparent;cursor:pointer;color:var(--text);position:relative}
 .icon-btn:hover{background:#e8ecef;text-decoration:none}
 .icon-btn.bordered{border-color:var(--border-input);background:var(--surface)}
-.icon-btn .count{position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--danger);color:#fff;font-size:10.5px;font-weight:700;line-height:17px;text-align:center;border:2px solid var(--bg);box-sizing:content-box}
+.icon-btn .count{position:absolute;top:-4px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--danger);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;border:2px solid var(--bg);box-sizing:content-box;pointer-events:none}
 .dot{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--danger);border:2px solid var(--bg)}
 .avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:600;flex:none;font-size:14px}
 .avatar.sm{width:28px;height:28px;font-size:12px}

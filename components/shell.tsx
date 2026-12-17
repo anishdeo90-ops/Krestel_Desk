@@ -146,32 +146,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const ui: UI = { lookups: lk.data, reloadLookups: lk.reload, toast, modal: setModal, drawer: setDrawer, closeAll, menu, setTitle, act, version, changed };
   const me = lk.data?.me;
 
-  // "Install app": Chrome/Edge hand us their install prompt; other browsers get instructions.
-  const [installEvt, setInstallEvt] = useState<Any>(null);
-  const [installed, setInstalled] = useState(true);
-  useEffect(() => {
-    // Already running as an app (installed, or opened by the Kestrel Desk launcher in an app window).
-    setInstalled(["standalone", "minimal-ui", "fullscreen", "window-controls-overlay"].some((m) => window.matchMedia(`(display-mode: ${m})`).matches) || (navigator as Any).standalone === true || !window.toolbar?.visible);
-    const grab = (e: Event) => { e.preventDefault(); setInstallEvt(e); };
-    const done = () => { setInstalled(true); setInstallEvt(null); };
-    window.addEventListener("beforeinstallprompt", grab);
-    window.addEventListener("appinstalled", done);
-    return () => { window.removeEventListener("beforeinstallprompt", grab); window.removeEventListener("appinstalled", done); };
-  }, []);
-  const install = async () => {
-    if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice; if (r?.outcome === "accepted") setInstalled(true); setInstallEvt(null); return; }
-    setModal(<div className="stack" style={{ gap: 10 }}>
-      <h3>Install Kestrel Desk</h3>
-      <p className="small">Your browser didn&apos;t offer a one-click install, so:</p>
-      <ul className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-        <li><b>Chrome:</b> menu ⋮ → Cast, save and share → <b>Install page as app</b></li>
-        <li><b>Edge:</b> menu … → Apps → <b>Install this site as an app</b></li>
-        <li><b>Safari (Mac):</b> File → <b>Add to Dock</b></li>
-        <li><b>iPhone / iPad:</b> Share → <b>Add to Home Screen</b></li>
-      </ul>
-      <div><button className="btn primary" onClick={() => setModal(null)}>Got it</button></div>
-    </div>);
-  };
 
   const newMenu = (e: React.MouseEvent) => menu(e, <>
     <button onClick={() => setModal(<NewTicketForm />)}><Icon name="tickets" />Ticket</button>
@@ -223,7 +197,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {lk.data ? <span className="badge b-grey hide-sm" title="Your organization">{lk.data.org.name}</span> : null}
             {sync.error ? <span className="badge b-over" title={sync.error}>Gmail sync failing</span> : null}
             <button className="btn" onClick={newMenu} aria-haspopup="menu"><Icon name="plus" /><span className="hide-sm">New</span><Icon name="down" /></button>
-            {installed ? null : <button className="btn hide-sm" onClick={install} title="Install Kestrel Desk as an app on this computer"><Icon name="download" />Install app</button>}
             <span className="sep hide-sm" />
             <button className="btn" onClick={() => setModal(<SearchBox />)} aria-label="Search"><Icon name="search" /><span className="hide-sm">Search</span></button>
             <button className="icon-btn" onClick={bellMenu} aria-label={`Notifications${notif.data?.unread ? ` (${notif.data.unread} unread)` : ""}`}>
