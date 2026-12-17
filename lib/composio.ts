@@ -2,8 +2,9 @@
 // Server-only: uses COMPOSIO_API_KEY.
 const BASE = "https://backend.composio.dev/api/v3/tools/execute";
 
-/** Composio wants project keys (ak_) in x-api-key and Connect consumer keys (ck_) in x-consumer-api-key. */
-export const keyHeader = (key: string): Record<string, string> => (key.startsWith("ck_") ? { "x-consumer-api-key": key } : { "x-api-key": key });
+/** Composio wants project keys (ak_) in x-api-key, organization tokens (oak_) in x-org-api-key, Connect keys (ck_) in x-consumer-api-key. */
+export const keyHeader = (key: string): Record<string, string> =>
+  key.startsWith("ck_") ? { "x-consumer-api-key": key } : key.startsWith("oak_") ? { "x-org-api-key": key } : { "x-api-key": key };
 
 /** Which Composio account and Gmail connection to use; the server's own (.env) when left out. */
 export type ComposioCreds = { apiKey: string; accountId: string; userId: string };

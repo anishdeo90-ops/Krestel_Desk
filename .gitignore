@@ -7,3 +7,4 @@ backups/
 tsconfig.tsbuildinfo
 logs/
 set-password.mjs
+test-composio.mjs
