@@ -26,7 +26,16 @@ export const POST = route(async (req, ctx) => {
   if (res.status === 401 || res.status === 403) throw new HttpError(400, `Composio didn't accept that API key (${res.status}: ${(await res.text()).slice(0, 200)})`);
   if (!res.ok) throw new HttpError(502, `Composio answered ${res.status}; try again in a minute`);
   const items = ((await res.json())?.items ?? []) as { id: string; user_id: string }[];
-  if (!items.length) throw new HttpError(400, "That Composio account has no active Gmail connection. Connect Gmail in Composio first.");
+  if (!items.length) {
+    // Say what the project does have, so the fix is clear.
+    const all = await fetch("https://backend.composio.dev/api/v3/connected_accounts?limit=50", { headers: keyHeader(apiKey) }).then((r) => r.json()).catch(() => null);
+    const rows = (all?.items ?? []) as { status?: string; toolkit?: { slug?: string } }[];
+    const gmail = rows.filter((a) => a.toolkit?.slug === "gmail").map((a) => a.status ?? "unknown");
+    const apps = [...new Set(rows.map((a) => a.toolkit?.slug).filter(Boolean))];
+    throw new HttpError(400, gmail.length
+      ? `This key's Composio project has Gmail, but not active (${gmail.join(", ")}). Reconnect Gmail in that project.`
+      : `This key's Composio project has no Gmail connection${apps.length ? ` (it has: ${apps.join(", ")})` : " (it has no connected apps at all)"}. Your Gmail is connected in a different project, or in Composio Connect: connect Gmail in this key's project on platform.composio.dev.`);
+  }
   let creds: { apiKey: string; accountId: string; userId: string } | null = null;
   const seen: string[] = [];
   for (const a of items) {
