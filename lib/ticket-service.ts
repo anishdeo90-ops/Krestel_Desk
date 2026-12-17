@@ -112,7 +112,7 @@ export async function createTicket(db: Db, t: NewTicket) {
   if (!t.quiet) await notify(db, ticket.assignee_id ? [ticket.assignee_id] : "all", {
     ticket_id: ticket.id,
     type: "new_ticket",
-    title: `New ticket #${ticket.ticket_number}`,
+    title: `New ticket #${ticket.ticket_number}${t.from_email && t.direction !== "outbound" ? ` from ${t.from_email}` : ""}`,
     body: t.subject,
   }, t.created_by, t.org_id);
   return ticket as { id: string; ticket_number: number; subject: string; assignee_id: string | null };
@@ -137,6 +137,15 @@ export async function notify(
   if (ids.length) {
     await db.from("notifications").insert(ids.map((id) => ({ recipient_profile_id: id, ticket_id: n.ticket_id ?? null, type: n.type, title: n.title, body: n.body ?? null })));
   }
+}
+
+/** Tells the ticket's assignee (everyone in the org when unassigned) what happened, never the person who did it. */
+export async function notifyTicket(
+  db: Db,
+  t: { id: string; ticket_number: number; assignee_id?: string | null },
+  type: string, title: string, body?: string | null, actorId?: string | null, orgId?: string | null
+) {
+  await notify(db, t.assignee_id ? [t.assignee_id] : "all", { ticket_id: t.id, type, title, body: body ? body.slice(0, 140) : null }, actorId, orgId);
 }
 
 /**

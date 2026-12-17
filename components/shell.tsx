@@ -6,6 +6,11 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { api, useApi, Icon, ago, type Any } from "@/components/kit";
 import { NewTicketForm, ContactForm, CompanyForm, NewAgentForm } from "@/components/forms";
 
+const NOTIF_ICON: Record<string, string> = {
+  new_ticket: "tickets", customer_reply: "mail", reopened: "refresh", agent_reply: "respond", note: "file",
+  assigned: "user", ticket_update: "check", sla_breach: "activity",
+};
+
 export type Lookups = {
   me: { id: string; full_name: string | null; email: string | null; role: "admin" | "agent"; org_id: string };
   org: { id: string; name: string };
@@ -100,6 +105,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [closeAll]);
   useEffect(() => { closeAll(); }, [path, closeAll]);
   useEffect(() => { notif.reload(); }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Check for new notifications every 30 s, and show new ones as desktop pop-ups while Kestrel is open.
+  useEffect(() => { const t = setInterval(() => notif.reload(), 30_000); return () => clearInterval(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const seenAt = useRef<string | null>(null);
+  useEffect(() => {
+    const rows = (notif.data?.rows ?? []) as Any[];
+    if (!rows.length) return;
+    const newest = rows[0].created_at as string;
+    if (seenAt.current === null) { seenAt.current = newest; return; } // first load: no pop-ups for old ones
+    const fresh = rows.filter((n) => !n.is_read && n.created_at > seenAt.current!);
+    seenAt.current = newest > seenAt.current ? newest : seenAt.current;
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    for (const n of fresh.slice(0, 3)) {
+      const pop = new Notification(n.title, { body: n.body ?? "", tag: n.id, icon: "/icon-192.png" });
+      pop.onclick = () => { window.focus(); api("POST", "/api/notifications/read", { ids: [n.id] }).then(() => notif.reload()); if (n.ticket_id) router.push(`/tickets/${n.ticket_id}`); pop.close(); };
+    }
+  }, [notif.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pull new Gmail messages every minute while the app is open.
   const [sync, setSync] = useState<{ at?: string; error?: string; busy?: boolean }>({});
@@ -162,13 +183,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const bellMenu = (e: React.MouseEvent) => {
     const rows = notif.data?.rows ?? [];
+    const askPop = typeof Notification !== "undefined" && Notification.permission === "default";
     menu(e, <>
+      {askPop ? <button onClick={() => Notification.requestPermission().then(() => setMenu(null))}><Icon name="bell" /><span className="grow">Turn on desktop pop-ups</span></button> : null}
       <div className="row between hdr"><span>Notifications</span>
         {notif.data?.unread ? <button className="btn sm ghost" style={{ width: "auto" }} onClick={() => act(() => api("POST", "/api/notifications/read", {})).then(() => setMenu(null))}>Mark all read</button> : null}</div>
       <div style={{ maxHeight: 420, overflow: "auto" }}>
         {rows.length ? rows.map((n: Any) => (
           <button key={n.id} onClick={() => { setMenu(null); api("POST", "/api/notifications/read", { ids: [n.id] }).then(() => notif.reload()); if (n.ticket_id) router.push(`/tickets/${n.ticket_id}`); }}>
-            <span className="grow" style={{ fontWeight: n.is_read ? 400 : 600 }}>{n.title}<br /><span className="small muted">{n.body} · {ago(n.created_at)}</span></span>
+            <Icon name={NOTIF_ICON[n.type] ?? "bell"} style={{ color: n.type === "sla_breach" ? "var(--danger)" : n.is_read ? undefined : "var(--accent)", flex: "none" }} />
+            <span className="grow" style={{ fontWeight: n.is_read ? 400 : 600 }}>{n.title}<br /><span className="small muted">{n.body ? `${n.body} · ` : ""}{ago(n.created_at)}</span></span>
           </button>
         )) : <div className="hdr">You&apos;re all caught up.</div>}
       </div>
@@ -203,7 +227,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span className="sep hide-sm" />
             <button className="btn" onClick={() => setModal(<SearchBox />)} aria-label="Search"><Icon name="search" /><span className="hide-sm">Search</span></button>
             <button className="icon-btn" onClick={bellMenu} aria-label={`Notifications${notif.data?.unread ? ` (${notif.data.unread} unread)` : ""}`}>
-              <Icon name="bell" />{notif.data?.unread ? <span className="dot" /> : null}
+              <Icon name="bell" />{notif.data?.unread ? <span className="count">{notif.data.unread > 99 ? "99+" : notif.data.unread}</span> : null}
             </button>
             <button className="avatar sm" style={{ background: "var(--accent-soft)", color: "var(--accent)", border: 0, cursor: "pointer" }} onClick={meMenu} aria-label="Account menu">
               {(me?.full_name || me?.email || "?")[0].toUpperCase()}

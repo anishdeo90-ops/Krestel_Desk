@@ -80,6 +80,19 @@ export const PATCH = route<P>(async (req, ctx, { id }) => {
       ticket_id: id, type: "assigned", title: `Ticket #${before.ticket_number} assigned to you`, body: String(before.subject ?? ""),
     }, ctx.me.id);
   }
+  // Tell the assignee when someone else changes the ticket (assignment has its own notification above).
+  const what: string[] = [];
+  if ("status" in d.after) what.push(`status to ${d.after.status}`);
+  if ("priority" in d.after) what.push(`priority to ${d.after.priority}`);
+  if ("type_id" in d.after) {
+    const ty = d.after.type_id ? (await ctx.db.from("ticket_types").select("name").eq("id", String(d.after.type_id)).maybeSingle()).data?.name : null;
+    what.push(`type to ${ty ?? "none"}`);
+  }
+  if (what.length && after.assignee_id && after.assignee_id !== ctx.me.id && !d.after.assignee_id) {
+    await notify(ctx.db, [String(after.assignee_id)], {
+      ticket_id: id, type: "ticket_update", title: `${ctx.me.full_name || ctx.me.email} changed #${before.ticket_number}`, body: `Set ${what.join(", ")} · ${before.subject ?? ""}`.slice(0, 140),
+    }, ctx.me.id);
+  }
   await audit(ctx, "ticket", id, "update", d.before, d.after);
   return { ticket: after, changed: true };
 });

@@ -1,5 +1,5 @@
 import { route, readJson, text, oneOf, uuid, audit, must, HttpError } from "@/lib/api";
-import { sendEmailReply, findGmailThread, type Attachment } from "@/lib/ticket-service";
+import { sendEmailReply, findGmailThread, notifyTicket, type Attachment } from "@/lib/ticket-service";
 import { inboxFor } from "@/lib/inbox";
 import { STATUSES, statusPatch } from "@/lib/tickets";
 
@@ -35,6 +35,7 @@ export const POST = route<{ id: string }>(async (req, ctx, { id }) => {
     "Ticket not found"
   ) as { id: string; ticket_number: number; subject: string | null; status: string; gmail_thread_id: string | null; external_ref: string | null; first_responded_at: string | null; assignee_id: string | null; contacts: { email: string | null } | null };
   const now = new Date().toISOString();
+  const who = ctx.me.full_name || ctx.me.email || "Someone";
 
   if (kind === "forward") {
     const to = text(b.to, "Forward to", { required: true, max: 200 })!.trim().toLowerCase();
@@ -64,6 +65,7 @@ export const POST = route<{ id: string }>(async (req, ctx, { id }) => {
     }).select("id").single());
     await ctx.db.from("ticket_events").insert({ ticket_id: id, actor_profile_id: ctx.me.id, event_type: "note", detail: { message_id: msg.id } });
     await audit(ctx, "ticket", id, "note", null, { message_id: msg.id });
+    await notifyTicket(ctx.db, t, "note", `${who} added a note on #${t.ticket_number}`, body, ctx.me.id);
   } else {
     const to = t.contacts?.email;
     if (!to) throw new HttpError(400, "This ticket's contact has no email address to reply to");
@@ -93,6 +95,7 @@ export const POST = route<{ id: string }>(async (req, ctx, { id }) => {
     await ctx.db.from("tickets").update(patch).eq("id", id);
     await ctx.db.from("ticket_events").insert({ ticket_id: id, actor_profile_id: ctx.me.id, event_type: "reply", detail: { message_id: msg.id, to } });
     await audit(ctx, "ticket", id, "reply", { status: t.status }, { message_id: msg.id, to, status: patch.status });
+    await notifyTicket(ctx.db, t, "agent_reply", `${who} replied on #${t.ticket_number}`, body, ctx.me.id);
     return { ok: true, message_id: msg.id };
   }
 

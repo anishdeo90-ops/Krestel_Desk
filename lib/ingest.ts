@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { composioExecute } from "@/lib/composio";
 import { allInboxes, type Inbox } from "@/lib/inbox";
 import { isBlocked } from "@/lib/tickets";
-import { createTicket, notify } from "@/lib/ticket-service";
+import { createTicket, notifyTicket } from "@/lib/ticket-service";
 import { freshdeskRef, orderNumbers, messageBody, splitQuote, quoteDate, quoteSender, cleanBody, gmailAttachments } from "@/lib/ingest-text";
 
 type GmailMessage = {
@@ -196,6 +196,7 @@ async function ingest(opts: IngestOpts, inbox: Inbox): Promise<IngestResult> {
       const { data: ticket } = await db
         .from("tickets").select("id, ticket_number, status, assignee_id, first_responded_at, external_ref, order_numbers").eq("id", ticketId).single();
       if (!ticket) continue;
+      let reopened = false;
       const patch: Record<string, unknown> = {
         gmail_last_message_id: m.messageId,
         order_numbers: [...new Set([...(ticket.order_numbers ?? []), ...orders])],
@@ -207,6 +208,7 @@ async function ingest(opts: IngestOpts, inbox: Inbox): Promise<IngestResult> {
       } else {
         patch.last_customer_msg_at = sentAt;
         if (ticket.status === "resolved" || ticket.status === "closed") {
+          reopened = true;
           Object.assign(patch, { status: "open", reopened_at: sentAt, resolved_at: null, closed_at: null });
           await db.from("ticket_events").insert({ ticket_id: ticket.id, event_type: "reopen", detail: { reason: "customer_reply" }, created_at: sentAt });
         } else if (ticket.status === "pending") patch.status = "open";
@@ -216,10 +218,16 @@ async function ingest(opts: IngestOpts, inbox: Inbox): Promise<IngestResult> {
         ticket_id: ticket.id, direction: outbound ? "outbound" : "inbound", from_email: from.email, to_email: outbound ? email : (m.to ?? support),
         body_text: bodyText, gmail_message_id: m.messageId, gmail_thread_id: m.threadId, sent_at: sentAt, created_at: sentAt, attachments: files,
       });
-      if (!outbound && !importing) {
-        await notify(db, ticket.assignee_id ? [ticket.assignee_id] : "all", {
-          ticket_id: ticket.id, type: "customer_reply", title: `Customer replied on #${ticket.ticket_number}`, body: m.subject ?? null,
-        }, null, org);
+      if (!importing) {
+        const who = counterpart.name || email;
+        if (!outbound) {
+          await notifyTicket(db, ticket, reopened ? "reopened" : "customer_reply",
+            reopened ? `#${ticket.ticket_number} reopened: ${who} replied` : `${who} replied on #${ticket.ticket_number}`, bodyText || m.subject, null, org);
+        } else {
+          // Sent straight from Gmail (Kestrel's own replies are skipped above as duplicates).
+          const { data: sender } = await db.from("profiles").select("id, full_name").eq("org_id", org).eq("email", from.email).maybeSingle();
+          await notifyTicket(db, ticket, "agent_reply", `${sender?.full_name || from.email} replied on #${ticket.ticket_number} (from Gmail)`, bodyText, sender?.id ?? null, org);
+        }
       }
       appended++;
     } else {
@@ -242,10 +250,14 @@ async function ingest(opts: IngestOpts, inbox: Inbox): Promise<IngestResult> {
 
   // Flag SLA breaches on tickets still waiting.
   const now = new Date().toISOString();
-  await db.from("tickets").update({ is_first_response_breached: true }).eq("org_id", org)
-    .in("status", ["new", "open", "pending"]).is("first_responded_at", null).lt("first_response_due_at", now).eq("is_first_response_breached", false);
-  await db.from("tickets").update({ is_resolution_breached: true }).eq("org_id", org)
-    .in("status", ["new", "open", "pending"]).is("resolved_at", null).lt("resolution_due_at", now).eq("is_resolution_breached", false);
+  const cols = "id, ticket_number, subject, assignee_id";
+  const late1 = (await db.from("tickets").update({ is_first_response_breached: true }).eq("org_id", org)
+    .in("status", ["new", "open", "pending"]).is("first_responded_at", null).lt("first_response_due_at", now).eq("is_first_response_breached", false).select(cols)).data ?? [];
+  const late2 = (await db.from("tickets").update({ is_resolution_breached: true }).eq("org_id", org)
+    .in("status", ["new", "open", "pending"]).is("resolved_at", null).lt("resolution_due_at", now).eq("is_resolution_breached", false).select(cols)).data ?? [];
+  // Each breach is flagged once, so each is notified once.
+  for (const t of late1) await notifyTicket(db, t, "sla_breach", `#${t.ticket_number} missed its first-response time`, t.subject, null, org);
+  for (const t of late2) await notifyTicket(db, t, "sla_breach", `#${t.ticket_number} is past its resolution time`, t.subject, null, org);
 
   return { scanned: messages.length, considered: queue.length, created, appended };
 }
